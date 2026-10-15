@@ -1,0 +1,442 @@
+<title>CVrobot 3D Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=Barlow:wght@400;500;600&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* Single dark world by choice: a lit 3D stage. UI chrome floats over the canvas. */
+:root {
+  --stage-top: #16242c; --stage-bot: #090f13;
+  --ink: #E6EDF1; --mist: #93A7B2; --faint: #2A3942;
+  --amber: #FFB020; --water: #5FB4EE; --ok: #6FCF97; --warn: #E8A33D;
+  --panel: rgba(13, 20, 25, 0.82); --panel-line: rgba(255,255,255,0.10);
+  --ar: "Noto Sans Arabic", system-ui, sans-serif;
+  --latin: "Barlow", system-ui, sans-serif;
+  --data: "B612", "Barlow", monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--stage-bot); color: var(--ink); font-family: var(--ar); }
+
+#stage { position: fixed; inset: 0; background: radial-gradient(130% 100% at 50% 0%, var(--stage-top), var(--stage-bot) 70%); }
+#stage canvas { display: block; touch-action: none; }
+
+.panel { position: absolute; background: var(--panel); border: 1px solid var(--panel-line); border-radius: 10px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
+/* Title, top start (right in RTL) */
+#title { top: calc(14px + env(safe-area-inset-top, 0px)); inset-inline-end: 14px; padding: 12px 15px; max-width: min(78vw, 310px); }
+#title h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0; }
+#title .desc { margin: 5px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--mist); }
+#title .safety { margin: 7px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--water); }
+#title .set { font-family: var(--data); font-size: 11px; color: var(--amber); margin-top: 7px; letter-spacing: .04em; }
+
+/* Readout, top end (left in RTL) */
+#readout { top: calc(14px + env(safe-area-inset-top, 0px)); inset-inline-start: 14px; padding: 10px 12px; display: grid; grid-template-columns: auto auto; gap: 3px 14px; direction: ltr; }
+#readout .k { font-family: var(--ar); font-size: 10.5px; color: var(--mist); text-align: left; align-self: center; }
+#readout .v { font-family: var(--data); font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; }
+#readout .status { grid-column: 1 / -1; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--panel-line); display: flex; align-items: center; gap: 7px; font-family: var(--ar); font-size: 12px; }
+#readout .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mist); flex: none; box-shadow: 0 0 8px currentColor; color: var(--mist); }
+
+/* Control bar, bottom */
+#bar { inset-inline: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); margin-inline: auto; max-width: 680px; padding: 11px 13px; display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; justify-content: center; }
+.btn { font-family: var(--ar); font-size: 13px; color: var(--ink); background: rgba(255,255,255,0.05); border: 1px solid var(--panel-line); border-radius: 8px; padding: 8px 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; user-select: none; -webkit-user-select: none; transition: border-color .15s, background .15s; }
+.btn:hover { border-color: rgba(255,255,255,0.28); }
+.btn .pip { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); transition: background .15s, box-shadow .15s; }
+.btn[aria-pressed="true"] { background: rgba(255,176,32,0.14); border-color: var(--amber); }
+.btn[aria-pressed="true"] .pip { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+#spray { border-color: rgba(95,180,238,0.4); }
+#spray.live { background: rgba(95,180,238,0.18); border-color: var(--water); }
+#spray.live .pip { background: var(--water); box-shadow: 0 0 9px var(--water); }
+.slider { display: grid; gap: 2px; min-width: 120px; }
+.slider label { font-size: 10.5px; color: var(--mist); display: flex; justify-content: space-between; font-family: var(--ar); }
+.slider label b { font-family: var(--data); font-weight: 400; color: var(--ink); }
+.slider input { width: 100%; accent-color: var(--amber); }
+.slider.off { opacity: .4; pointer-events: none; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* 3D labels */
+.lab { position: absolute; transform: translate(-50%, -50%); font-family: var(--data); font-size: 11px; color: var(--ink); background: rgba(9,15,19,0.78); border: 1px solid var(--panel-line); border-radius: 5px; padding: 2px 6px; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity .2s; }
+.lab::before { content: ""; position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--amber); inset-inline-start: -8px; top: 50%; transform: translateY(-50%); }
+.lab.on { opacity: 1; }
+
+#hint { position: absolute; inset-inline: 0; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); text-align: center; font-size: 11.5px; color: var(--mist); pointer-events: none; }
+
+#fallback { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; }
+#fallback div { max-width: 340px; }
+@media (max-width: 520px) {
+  #title { max-width: 60vw; padding: 10px 12px; }
+  #title h1 { font-size: 15px; } #title .desc { display: none; }
+  #bar { gap: 8px; } .slider { min-width: 96px; }
+}
+@media (prefers-reduced-motion: reduce) { .lab { transition: none; } }
+</style>
+
+<div id="stage" role="img" aria-label="نموذج ثلاثي الأبعاد لروبوت تتبع الدرون: كاميرا وفوهة ماء على قاعدة تدور أفقياً وعمودياً فوق حامل ثلاثي، مع درون يحلّق والروبوت يصوّب نحوه">
+  <div id="fallback"><div>
+    <h1 style="font-family:var(--ar)">تعذّر عرض النموذج</h1>
+    <p style="color:var(--mist);font-family:var(--ar)">مكتبة الرسم ثلاثي الأبعاد لم تُحمّل. تأكد من الاتصال بالإنترنت ثم أعد فتح الصفحة.</p>
+  </div></div>
+</div>
+
+<div id="title" class="panel" dir="rtl">
+  <h1>روبوت التتبع</h1>
+  <p class="desc">اسحب للدوران حول الروبوت، وبعجلة الفأرة للتقريب.</p>
+  <p class="safety">الرش محاكاة فقط. التصويب تلقائي، والرش يدوي بالضغط المستمر.</p>
+  <div class="set">CVR‑001 + CVR‑002 · نموذج حركي</div>
+</div>
+
+<div id="readout" class="panel">
+  <div class="k">دوران أفقي</div><div class="v" id="r-pan">0.0°</div>
+  <div class="k">ميل عمودي</div><div class="v" id="r-tilt">0.0°</div>
+  <div class="k">المسافة</div><div class="v" id="r-range">—</div>
+  <div class="status"><span class="dot" id="r-dot"></span><span id="r-status">جاهز</span></div>
+</div>
+
+<div id="bar" class="panel" dir="rtl">
+  <button class="btn" id="track" aria-pressed="false"><span class="pip"></span>تتبع الدرون</button>
+  <button class="btn" id="spray"><span class="pip"></span>اضغط للرش</button>
+  <div class="slider" id="pan-wrap"><label>دوران أفقي <b id="pan-val">0°</b></label><input type="range" id="pan" min="-150" max="150" value="0" step="1" aria-label="دوران أفقي بالدرجات"></div>
+  <div class="slider" id="tilt-wrap"><label>ميل عمودي <b id="tilt-val">0°</b></label><input type="range" id="tilt" min="-10" max="80" value="0" step="1" aria-label="ميل عمودي بالدرجات"></div>
+  <button class="btn" id="labels" aria-pressed="false"><span class="pip"></span>الأسماء</button>
+  <button class="btn" id="reset">إعادة الزاوية</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var stage = document.getElementById("stage");
+  if (!window.THREE) { document.getElementById("fallback").style.display = "grid"; return; }
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var DEG = Math.PI / 180;
+
+  // ---- renderer, scene, camera ----
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  stage.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b1217);
+  scene.fog = new THREE.Fog(0x0b1217, 11, 34);
+
+  var camera = new THREE.PerspectiveCamera(46, 1, 0.05, 200);
+  var target = new THREE.Vector3(0, 1.22, 0);
+
+  // ---- lights ----
+  scene.add(new THREE.HemisphereLight(0x9fb6c4, 0x1a242b, 0.55));
+  var key = new THREE.DirectionalLight(0xfff2dd, 1.0);
+  key.position.set(5, 8, 4.5);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  var sc = key.shadow.camera; sc.near = 1; sc.far = 25; sc.left = -5; sc.right = 5; sc.top = 6; sc.bottom = -2;
+  key.shadow.bias = -0.0004;
+  scene.add(key);
+  var fill = new THREE.DirectionalLight(0x6fa0c8, 0.35);
+  fill.position.set(-6, 3, -3);
+  scene.add(fill);
+
+  // ---- materials ----
+  function mat(c, m, r) { return new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r }); }
+  var M = {
+    servo: mat(0x2b3338, 0.55, 0.45),
+    bracket: mat(0x9aa6ad, 0.75, 0.4),
+    plate: mat(0xb9c2c7, 0.82, 0.32),
+    body: mat(0x343d44, 0.35, 0.6),
+    brass: mat(0xb98a3c, 0.9, 0.3),
+    glass: new THREE.MeshStandardMaterial({ color: 0x0c171d, metalness: 0.1, roughness: 0.08 }),
+    tripod: mat(0x565f66, 0.6, 0.5),
+    crate: mat(0x24303a, 0.2, 0.75),
+    can: mat(0x3f7fae, 0.1, 0.55),
+    pump: mat(0x30383d, 0.5, 0.5),
+    tube: mat(0x5fb4ee, 0.2, 0.5),
+    droneBody: mat(0x23292e, 0.4, 0.55),
+    droneArm: mat(0x161b1f, 0.3, 0.7)
+  };
+  function box(w, h, d, m) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); }
+  function cyl(rt, rb, h, m, seg) { return new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 24), m); }
+  function shadowify(o) { o.traverse(function (n) { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return o; }
+
+  // ---- ground ----
+  var ground = new THREE.Mesh(new THREE.CircleGeometry(20, 64), mat(0x131d23, 0.1, 0.95));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  var grid = new THREE.GridHelper(32, 32, 0x2b3942, 0x1c272e);
+  grid.position.y = 0.002; grid.material.transparent = true; grid.material.opacity = 0.5; scene.add(grid);
+
+  // ---- tripod (static) ----
+  var AX = 1.37; // camera axis height
+  var tripod = new THREE.Group();
+  var apex = 1.16, spread = 0.52;
+  for (var i = 0; i < 3; i++) {
+    var a = i * (2 * Math.PI / 3) + 0.3;
+    var foot = new THREE.Vector3(Math.cos(a) * spread, 0, Math.sin(a) * spread);
+    var leg = cyl(0.012, 0.016, apex, M.tripod, 12);
+    var mid = foot.clone().multiplyScalar(0.5); mid.y = apex / 2;
+    leg.position.copy(mid);
+    leg.lookAt(foot.x, 0, foot.z);
+    leg.rotateX(Math.PI / 2);
+    tripod.add(leg);
+  }
+  var column = cyl(0.028, 0.028, 0.14, M.tripod, 16); column.position.y = apex + 0.05; tripod.add(column);
+  var head = cyl(0.05, 0.05, 0.02, M.bracket, 20); head.position.y = apex + 0.12; tripod.add(head);
+  shadowify(tripod); scene.add(tripod);
+
+  // ---- pan group (spins about Y) ----
+  var panG = new THREE.Group(); panG.position.y = apex + 0.13; scene.add(panG);
+  var panServo = box(0.055, 0.047, 0.0285, M.servo); panServo.position.y = 0.024; panG.add(panServo);
+  var turn = cyl(0.03, 0.03, 0.008, M.bracket, 20); turn.position.y = 0.051; panG.add(turn);
+
+  // yoke rises to the tilt axis
+  var armH = AX - (apex + 0.13 + 0.055);
+  var yokeBase = box(0.12, 0.01, 0.05, M.bracket); yokeBase.position.y = 0.056; panG.add(yokeBase);
+  function yokeArm(x) { var a = box(0.012, armH, 0.05, M.bracket); a.position.set(x, 0.056 + armH / 2, 0); panG.add(a); }
+  yokeArm(-0.052); yokeArm(0.052);
+
+  // ---- tilt group (pivots about X at the camera axis) ----
+  var tiltG = new THREE.Group(); tiltG.position.y = AX - panG.position.y; panG.add(tiltG);
+  var tiltServo = box(0.047, 0.047, 0.0285, M.servo); tiltServo.position.set(-0.052, 0, 0); tiltG.add(tiltServo);
+
+  // camera plate (aluminium bar), camera, lens, hood, nozzle, counterweight
+  var plate = box(0.03, 0.006, 0.25, M.plate); plate.position.set(0, 0, -0.01); tiltG.add(plate);
+  var camBody = box(0.06, 0.05, 0.085, M.body); camBody.position.set(0, 0, 0.0); tiltG.add(camBody);
+  var lens = cyl(0.019, 0.021, 0.07, M.body, 24); lens.rotation.x = Math.PI / 2; lens.position.set(0, 0, -0.078); tiltG.add(lens);
+  var hood = cyl(0.026, 0.022, 0.03, M.droneArm, 24); hood.rotation.x = Math.PI / 2; hood.position.set(0, 0, -0.12); tiltG.add(hood);
+  var glass = cyl(0.016, 0.016, 0.004, M.glass, 24); glass.rotation.x = Math.PI / 2; glass.position.set(0, 0, -0.112); tiltG.add(glass);
+  // nozzle 40 mm above the lens axis
+  var nozzle = cyl(0.006, 0.008, 0.16, M.brass, 16); nozzle.rotation.x = Math.PI / 2; nozzle.position.set(0, 0.04, -0.07); tiltG.add(nozzle);
+  var nozTip = new THREE.Object3D(); nozTip.position.set(0, 0.04, -0.155); tiltG.add(nozTip);
+  var lensPt = new THREE.Object3D(); lensPt.position.set(0, 0, -0.13); tiltG.add(lensPt);
+  // counterweight behind
+  var cw = cyl(0.016, 0.016, 0.04, M.brass, 16); cw.rotation.x = Math.PI / 2; cw.position.set(0, 0, 0.11); tiltG.add(cw);
+  shadowify(panG);
+
+  // ---- water crate + control box (static, on ground, to the side) ----
+  var crate = new THREE.Group(); crate.position.set(0.95, 0, 0.55);
+  var cBox = box(0.42, 0.3, 0.3, M.crate); cBox.position.y = 0.15; crate.add(cBox);
+  var can = box(0.18, 0.34, 0.2, M.can); can.position.set(-0.08, 0.17, 0); crate.add(can);
+  var pump = box(0.14, 0.09, 0.1, M.pump); pump.position.set(0.12, 0.05, 0.02); crate.add(pump);
+  var valve = box(0.05, 0.05, 0.05, M.brass); valve.position.set(0.12, 0.12, 0.02); crate.add(valve);
+  var crateInlet = new THREE.Object3D(); crateInlet.position.set(0.12, 0.17, 0.02); crate.add(crateInlet);
+  shadowify(crate); scene.add(crate);
+  var ctrl = new THREE.Group(); ctrl.position.set(1.35, 0, -0.35);
+  var cb = box(0.26, 0.18, 0.2, M.servo); cb.position.y = 0.09; ctrl.add(cb);
+  var led = new THREE.Mesh(new THREE.SphereGeometry(0.01, 10, 10), new THREE.MeshBasicMaterial({ color: 0x6fcf97 })); led.position.set(0.1, 0.15, 0.101); ctrl.add(led);
+  shadowify(ctrl); scene.add(ctrl);
+
+  // ---- dynamic water tube (nozzle -> crate) ----
+  var tubeMesh = null;
+  var vA = new THREE.Vector3(), vB = new THREE.Vector3();
+  function rebuildTube() {
+    nozTip.getWorldPosition(vA); crateInlet.getWorldPosition(vB);
+    var up = vA.clone().add(new THREE.Vector3(0, 0.13, 0));
+    var out = new THREE.Vector3(vA.x * 0.5 + 0.35, AX * 0.5, vA.z * 0.5 + 0.25);
+    var legPt = new THREE.Vector3(0.28, 0.5, 0.42);
+    var curve = new THREE.CatmullRomCurve3([vA, up, out, legPt, vB]);
+    var g = new THREE.TubeGeometry(curve, 28, 0.009, 8, false);
+    if (tubeMesh) { tubeMesh.geometry.dispose(); tubeMesh.geometry = g; }
+    else { tubeMesh = new THREE.Mesh(g, M.tube); tubeMesh.castShadow = true; scene.add(tubeMesh); }
+  }
+
+  // ---- drone ----
+  var drone = new THREE.Group();
+  var dHub = box(0.17, 0.05, 0.17, M.droneBody); drone.add(dHub);
+  var props = [];
+  for (var k = 0; k < 4; k++) {
+    var ang = k * Math.PI / 2 + Math.PI / 4;
+    var ex = Math.cos(ang) * 0.17, ez = Math.sin(ang) * 0.17;
+    var arm = box(0.028, 0.016, 0.2, M.droneArm); arm.position.set(ex / 2, 0, ez / 2); arm.lookAt(ex, 0, ez); drone.add(arm);
+    var motor = cyl(0.016, 0.016, 0.03, M.droneArm, 12); motor.position.set(ex, 0.02, ez); drone.add(motor);
+    var prop = cyl(0.075, 0.075, 0.004, M.bracket, 20); prop.position.set(ex, 0.04, ez); prop.material = new THREE.MeshStandardMaterial({ color: 0x8a97a0, transparent: true, opacity: 0.35, metalness: 0.3, roughness: 0.6 }); drone.add(prop); props.push(prop);
+  }
+  var nav = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffb020 })); nav.position.set(0, -0.02, -0.09); drone.add(nav);
+  shadowify(drone); drone.position.set(0, 2.3, -2.9); scene.add(drone);
+
+  // forecast marker (ice ring) + line of sight
+  var fcRing = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.12, 24), new THREE.MeshBasicMaterial({ color: 0xE8F1F8, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
+  fcRing.visible = false; scene.add(fcRing);
+  var losGeo = new THREE.BufferGeometry(); losGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
+  var los = new THREE.Line(losGeo, new THREE.LineBasicMaterial({ color: 0xFFB020, transparent: true, opacity: 0.9 }));
+  los.visible = false; scene.add(los);
+  // spray stream
+  var sprayGeo = new THREE.BufferGeometry(); sprayGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3 * 40), 3));
+  var spray = new THREE.Line(sprayGeo, new THREE.LineBasicMaterial({ color: 0x5fb4ee, transparent: true, opacity: 0.85 }));
+  spray.visible = false; scene.add(spray);
+
+  // ---- labels ----
+  var labelDefs = [
+    { el: null, obj: lensPt, text: "الكاميرا" },
+    { el: null, obj: nozTip, text: "الفوهة" },
+    { el: null, obj: tiltServo, text: "محرك الميل" },
+    { el: null, obj: panServo, text: "محرك الدوران" },
+    { el: null, obj: can, text: "خزان الماء" },
+    { el: null, obj: cb, text: "صندوق التحكم" }
+  ];
+  labelDefs.forEach(function (d) { var e = document.createElement("div"); e.className = "lab"; e.textContent = d.text; stage.appendChild(e); d.el = e; });
+  var showLabels = false;
+  var wp = new THREE.Vector3();
+
+  // ---- custom orbit controls ----
+  var sph = { r: 4.5, theta: 0.72, phi: 1.0 }, sphT = { r: 4.5, theta: 0.72, phi: 1.0 };
+  function applyCam() {
+    sph.r += (sphT.r - sph.r) * 0.12; sph.theta += (sphT.theta - sph.theta) * 0.12; sph.phi += (sphT.phi - sph.phi) * 0.12;
+    var sp = Math.sin(sph.phi);
+    camera.position.set(target.x + sph.r * sp * Math.sin(sph.theta), target.y + sph.r * Math.cos(sph.phi), target.z + sph.r * sp * Math.cos(sph.theta));
+    camera.lookAt(target);
+  }
+  var drag = null;
+  renderer.domElement.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; renderer.domElement.setPointerCapture(e.pointerId); });
+  renderer.domElement.addEventListener("pointermove", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    sphT.theta -= (e.clientX - drag.x) * 0.006;
+    sphT.phi = Math.max(0.18, Math.min(1.5, sphT.phi - (e.clientY - drag.y) * 0.006));
+    drag.x = e.clientX; drag.y = e.clientY;
+  });
+  function endDrag(e) { if (drag && e.pointerId === drag.id) drag = null; }
+  renderer.domElement.addEventListener("pointerup", endDrag);
+  renderer.domElement.addEventListener("pointercancel", endDrag);
+  renderer.domElement.addEventListener("wheel", function (e) { e.preventDefault(); sphT.r = Math.max(2.2, Math.min(11, sphT.r + e.deltaY * 0.0022)); }, { passive: false });
+  // pinch
+  var pinch = null;
+  renderer.domElement.addEventListener("touchmove", function (e) {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      var dx = e.touches[0].clientX - e.touches[1].clientX, dy = e.touches[0].clientY - e.touches[1].clientY;
+      var d = Math.hypot(dx, dy);
+      if (pinch) sphT.r = Math.max(2.2, Math.min(11, sphT.r - (d - pinch) * 0.01));
+      pinch = d; drag = null;
+    }
+  }, { passive: false });
+  renderer.domElement.addEventListener("touchend", function () { pinch = null; });
+
+  // ---- UI ----
+  var tracking = true, spraying = false;
+  var panT = 0, tiltT = 0, panC = 0, tiltC = 0; // target & current, degrees
+  var el = function (id) { return document.getElementById(id); };
+  var trackBtn = el("track"), sprayBtn = el("spray"), labelsBtn = el("labels");
+  var panIn = el("pan"), tiltIn = el("tilt"), panWrap = el("pan-wrap"), tiltWrap = el("tilt-wrap");
+
+  function setManualEnabled(on) { panWrap.classList.toggle("off", !on); tiltWrap.classList.toggle("off", !on); }
+  trackBtn.setAttribute("aria-pressed", "true"); los.visible = true; fcRing.visible = !reduce; setManualEnabled(false);
+  trackBtn.addEventListener("click", function () {
+    tracking = !tracking; trackBtn.setAttribute("aria-pressed", tracking);
+    los.visible = tracking; fcRing.visible = tracking && !reduce; setManualEnabled(!tracking);
+  });
+  function sprayOn() { spraying = true; sprayBtn.classList.add("live"); }
+  function sprayOff() { spraying = false; sprayBtn.classList.remove("live"); spray.visible = false; }
+  sprayBtn.addEventListener("pointerdown", function (e) { e.preventDefault(); sprayOn(); });
+  sprayBtn.addEventListener("pointerup", sprayOff);
+  sprayBtn.addEventListener("pointerleave", sprayOff);
+  sprayBtn.addEventListener("pointercancel", sprayOff);
+  labelsBtn.addEventListener("click", function () { showLabels = !showLabels; labelsBtn.setAttribute("aria-pressed", showLabels); labelDefs.forEach(function (d) { d.el.classList.toggle("on", showLabels); }); });
+  el("reset").addEventListener("click", function () { sphT.r = 4.5; sphT.theta = 0.72; sphT.phi = 1.0; });
+  panIn.addEventListener("input", function () { panT = +panIn.value; el("pan-val").textContent = panT + "°"; });
+  tiltIn.addEventListener("input", function () { tiltT = +tiltIn.value; el("tilt-val").textContent = tiltT + "°"; });
+
+  // ---- aiming ----
+  var pivot = new THREE.Vector3(), dronePos = new THREE.Vector3(), prevDrone = new THREE.Vector3(), vel = new THREE.Vector3();
+  var rStatus = el("r-status"), rDot = el("r-dot");
+  function setStatus(text, color) { rStatus.textContent = text; rDot.style.color = color; rDot.style.background = color; }
+
+  function aimAt(p) {
+    panG.getWorldPosition(pivot);
+    var dx = p.x - pivot.x, dy = p.y - AX, dz = p.z - pivot.z;
+    var yaw = Math.atan2(-dx, -dz) / DEG;
+    var tilt = Math.atan2(dy, Math.hypot(dx, dz)) / DEG;
+    return { pan: Math.max(-150, Math.min(150, yaw)), tilt: Math.max(-10, Math.min(80, tilt)), range: Math.hypot(dx, dy, dz) };
+  }
+
+  // ---- loop ----
+  var t0 = performance.now() / 1000, last = t0;
+  function resize() {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", resize); resize();
+
+  function frame() {
+    requestAnimationFrame(frame);
+    var now = performance.now() / 1000, dt = Math.min(0.05, now - last); last = now; var t = now - t0;
+
+    // drone flight
+    if (!reduce) {
+      prevDrone.copy(drone.position);
+      drone.position.set(2.2 * Math.sin(t * 0.4), 2.3 + 0.5 * Math.sin(t * 0.72), -4.2 + 1.3 * Math.cos(t * 0.33));
+      drone.rotation.y = Math.atan2(drone.position.x - prevDrone.x, drone.position.z - prevDrone.z);
+      if (dt > 0) vel.copy(drone.position).sub(prevDrone).multiplyScalar(1 / dt);
+      for (var i = 0; i < props.length; i++) props[i].rotation.y += 0.9;
+    }
+    drone.getWorldPosition(dronePos);
+
+    var range = 0, aimErr = 99;
+    if (tracking) {
+      var a = aimAt(dronePos); panT = a.pan; tiltT = a.tilt; range = a.range;
+      // forecast marker ahead along velocity
+      var fc = dronePos.clone().add(vel.clone().multiplyScalar(0.6));
+      fcRing.position.copy(fc); fcRing.quaternion.copy(camera.quaternion);
+    }
+    // servo slew (smooth)
+    panC += (panT - panC) * 0.1; tiltC += (tiltT - tiltC) * 0.1;
+    panG.rotation.y = panC * DEG; tiltG.rotation.x = tiltC * DEG;
+    aimErr = Math.hypot(panT - panC, tiltT - tiltC);
+
+    rebuildTube();
+
+    // line of sight to drone
+    if (tracking) {
+      lensPt.getWorldPosition(vA);
+      var pos = los.geometry.attributes.position.array;
+      pos[0] = vA.x; pos[1] = vA.y; pos[2] = vA.z; pos[3] = dronePos.x; pos[4] = dronePos.y; pos[5] = dronePos.z;
+      los.geometry.attributes.position.needsUpdate = true;
+    }
+
+    // status + spray gate
+    var aimed = tracking && aimErr < 1.2 && range >= 2 && range <= 8;
+    if (spraying && aimed) {
+      setStatus("رش", "#5fb4ee");
+      nozTip.getWorldPosition(vA);
+      var dir = new THREE.Vector3(0, 0, -1).applyQuaternion(tiltG.getWorldQuaternion(new THREE.Quaternion()));
+      var speed = 9.5, g = 9.8, arr = spray.geometry.attributes.position.array, N = 40;
+      for (var s = 0; s < N; s++) {
+        var tt = s * 0.02;
+        arr[s * 3] = vA.x + dir.x * speed * tt;
+        arr[s * 3 + 1] = vA.y + dir.y * speed * tt - 0.5 * g * tt * tt;
+        arr[s * 3 + 2] = vA.z + dir.z * speed * tt;
+      }
+      spray.geometry.attributes.position.needsUpdate = true; spray.visible = true;
+    } else {
+      spray.visible = false;
+      if (spraying && tracking) setStatus("التصويب غير جاهز", "#E8A33D");
+      else if (spraying) setStatus("شغّل التتبع أولاً", "#E8A33D");
+      else if (tracking && aimed) setStatus("مصوّب، جاهز للرش", "#6FCF97");
+      else if (tracking) setStatus("يتتبع", "#FFB020");
+      else setStatus("جاهز", "#93A7B2");
+    }
+
+    // readouts
+    el("r-pan").textContent = panC.toFixed(1) + "°";
+    el("r-tilt").textContent = tiltC.toFixed(1) + "°";
+    el("r-range").textContent = tracking ? range.toFixed(1) + " م" : "—";
+    if (!tracking) { panIn.value = Math.round(panC); tiltIn.value = Math.round(tiltC); el("pan-val").textContent = Math.round(panC) + "°"; el("tilt-val").textContent = Math.round(tiltC) + "°"; }
+
+    // labels
+    if (showLabels) {
+      var w = stage.clientWidth, h = stage.clientHeight;
+      labelDefs.forEach(function (d) {
+        d.obj.getWorldPosition(wp); wp.project(camera);
+        var vis = wp.z < 1;
+        d.el.style.display = vis ? "block" : "none";
+        if (vis) { d.el.style.left = (wp.x * 0.5 + 0.5) * w + "px"; d.el.style.top = (-wp.y * 0.5 + 0.5) * h + "px"; }
+      });
+    }
+
+    applyCam();
+    renderer.render(scene, camera);
+  }
+  rebuildTube();
+  frame();
+})();
+</script>
