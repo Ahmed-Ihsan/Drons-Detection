@@ -1,0 +1,20 @@
+# Python environment and caches (recreate with: uv venv --python 3.12 .venv && uv pip install -r requirements.txt)
+.venv/
+__pycache__/
+
+# Dataset: 18 GB, re-download with the URLs in prepare_dataset.py / Seraphim on Hugging Face
+/datasets/
+
+# Pretrained base weights, re-downloaded automatically by Ultralytics
+/models/
+/weights/
+*.engine
+*.onnx
+
+# Regenerable outputs (rerun segment_video.py / track_drone.py)
+runs/segment/
+runs/track/
+runs/drone/*/weights/last.pt
+
+# Training log is also copied to results/
+/logs/

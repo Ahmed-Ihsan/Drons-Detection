@@ -1,0 +1,404 @@
+<title>CVrobot Tracking Gimbal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=Barlow+Semi+Condensed:wght@500;600&display=swap">
+<style>
+/* Layout: an engineering drawing sheet. Title block on top, the dimensioned drawing as the hero,
+   then the drawing's own appendices (parts list keyed to the balloons, loop, wiring, build order). */
+:root {
+  --paper: #F3F5F4;      /* cool drafting paper */
+  --sheet: #FBFCFB;      /* drawing field */
+  --ink: #1E282E;        /* graphite */
+  --line: #56666F;       /* construction lines, labels */
+  --faint: #CBD3D6;      /* hairlines, grid */
+  --amber: #B97500;      /* signal path and line of sight (same meaning as the HUD: measured) */
+  --power: #A8382C;      /* power wiring */
+  --fill: #E6EBEA;       /* part fill */
+  --fill-2: #D6DEDD;     /* part fill, nearer surface */
+  --font-display: "Barlow Semi Condensed", "Barlow", "Arial Narrow", sans-serif;
+  --font-body: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --font-data: "B612", "Barlow", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #101619; --sheet: #141B1F; --ink: #DCE4E8; --line: #94A5AE; --faint: #2B363C;
+    --amber: #FFB020; --power: #E46B5E; --fill: #1C252A; --fill-2: #243038; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #101619; --sheet: #141B1F; --ink: #DCE4E8; --line: #94A5AE; --faint: #2B363C;
+  --amber: #FFB020; --power: #E46B5E; --fill: #1C252A; --fill-2: #243038; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink);
+  font-family: var(--font-body); font-size: 17px; line-height: 1.55;
+  padding-inline: 16px; padding-block: 32px 64px;
+}
+.sheet { max-width: 1080px; margin: 0 auto; display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(30px, 4.4vw, 44px); letter-spacing: -0.01em; }
+h2 { font-size: 26px; }
+h3 { font-size: 19px; font-weight: 500; }
+p { margin: 0; max-width: 66ch; }
+.prose { display: grid; gap: 14px; }
+.data, td.num, .tb dd { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+/* Title block, as on a drawing sheet */
+.titleblock { display: grid; grid-template-columns: minmax(0, 2.2fr) repeat(4, minmax(0, 1fr)); border: 1.5px solid var(--ink); background: var(--sheet); }
+.titleblock > div { padding: 12px 14px; border-left: 1px solid var(--faint); min-width: 0; }
+.titleblock > div:first-child { border-left: 0; display: grid; gap: 6px; }
+.tb dt { font-size: 13px; color: var(--line); }
+.tb dd { margin: 2px 0 0; font-size: 15px; }
+.lede { color: var(--line); font-size: 16px; max-width: 60ch; }
+@media (max-width: 760px) {
+  .titleblock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .titleblock > div:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--faint); }
+  .titleblock > div:nth-child(2), .titleblock > div:nth-child(4) { border-left: 0; }
+  .titleblock > div:nth-child(n+4) { border-top: 1px solid var(--faint); }
+}
+
+/* Drawings */
+figure { margin: 0; display: grid; gap: 10px; }
+.drawing { background: var(--sheet); border: 1px solid var(--faint); overflow-x: auto; }
+.drawing svg { display: block; width: 100%; min-width: 640px; height: auto; }
+figcaption { font-size: 14px; color: var(--line); max-width: 75ch; }
+svg text { font-family: var(--font-data); fill: var(--line); font-size: 11px; }
+svg .part { fill: var(--fill); stroke: var(--ink); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+svg .part-near { fill: var(--fill-2); stroke: var(--ink); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+svg .hole { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+svg .glass { fill: var(--line); opacity: .35; stroke: none; }
+svg .center { fill: none; stroke: var(--line); stroke-width: .8; stroke-dasharray: 14 3 2 3; vector-effect: non-scaling-stroke; }
+svg .dim { fill: none; stroke: var(--line); stroke-width: .8; }
+svg .ext { fill: none; stroke: var(--faint); stroke-width: .8; }
+svg .sight { fill: none; stroke: var(--amber); stroke-width: 1.4; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+svg .balloon circle { fill: var(--sheet); stroke: var(--ink); stroke-width: 1; }
+svg .balloon text { fill: var(--ink); font-size: 11px; text-anchor: middle; dominant-baseline: central; }
+svg .leader { fill: none; stroke: var(--ink); stroke-width: .8; }
+svg .viewname { fill: var(--ink); font-size: 12px; }
+svg .accent { fill: var(--amber); }
+svg .node { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.2; }
+svg .node-title { fill: var(--ink); font-size: 12.5px; font-weight: 700; }
+svg .flow { fill: none; stroke: var(--amber); stroke-width: 2; }
+svg .feedback { fill: none; stroke: var(--line); stroke-width: 1.4; stroke-dasharray: 5 4; }
+svg .pwr { fill: none; stroke: var(--power); stroke-width: 2.4; }
+svg .sig { fill: none; stroke: var(--amber); stroke-width: 2; }
+svg .cam { fill: none; stroke: var(--ink); stroke-width: 2; }
+svg .ms { fill: var(--amber); font-size: 11px; }
+
+/* Sections */
+section { display: grid; gap: 22px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+@media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } }
+
+/* Tables */
+.table-wrap { overflow-x: auto; border-top: 1.5px solid var(--ink); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--faint); vertical-align: top; }
+th { font-weight: 600; font-size: 13px; color: var(--line); }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.item { width: 3.2em; }
+.item-mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--ink); border-radius: 50%; font-family: var(--font-data); font-size: 12px; }
+.item-mark.offsheet { border-style: dashed; color: var(--line); }
+tfoot td { border-bottom: 0; font-weight: 600; }
+.note { font-size: 14px; color: var(--line); max-width: 75ch; }
+
+/* Figures that come from arithmetic */
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0; border-top: 1.5px solid var(--ink); }
+.figures > div { padding: 14px 16px 16px 0; border-bottom: 1px solid var(--faint); display: grid; gap: 4px; min-width: 0; }
+.figures .v { font-family: var(--font-data); font-size: 24px; font-variant-numeric: tabular-nums; }
+.figures .k { font-size: 15px; font-weight: 600; }
+.figures .w { font-size: 14px; color: var(--line); }
+
+pre { margin: 0; background: var(--sheet); border: 1px solid var(--faint); border-left: 3px solid var(--amber); padding: 16px 18px; overflow-x: auto; font-family: var(--font-data); font-size: 13.5px; line-height: 1.6; }
+code { font-family: var(--font-data); font-size: .9em; }
+
+ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 14px; max-width: 75ch; }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; }
+ol.steps li::before { content: counter(s); font-family: var(--font-data); width: 26px; height: 26px; border: 1px solid var(--ink); display: grid; place-items: center; font-size: 12px; margin-top: 1px; }
+ol.steps b { font-weight: 600; }
+.footer { border-top: 1px solid var(--faint); padding-top: 14px; font-size: 14px; color: var(--line); }
+</style>
+
+<main class="sheet">
+
+  <header style="display:grid; gap:18px">
+    <div class="titleblock tb">
+      <div>
+        <h1>CVrobot tracking gimbal</h1>
+        <p class="lede">A two-axis camera mount that keeps a drone centred in frame, driven by the YOLO26s detector, BoT-SORT tracker and Kalman forecast from this project.</p>
+      </div>
+      <div><dl style="margin:0"><dt>Drawing</dt><dd>CVR-001</dd></dl></div>
+      <div><dl style="margin:0"><dt>Revision</dt><dd>A, proposal</dd></dl></div>
+      <div><dl style="margin:0"><dt>Units</dt><dd>mm, degrees</dd></dl></div>
+      <div><dl style="margin:0"><dt>Date</dt><dd>15 Oct 2026</dd></dl></div>
+    </div>
+  </header>
+
+  <!-- Hero: the general arrangement drawing -->
+  <figure>
+    <div class="drawing">
+      <svg viewBox="0 0 740 440" role="img" aria-labelledby="ga-title">
+        <title id="ga-title">General arrangement: front and side views of the pan/tilt gimbal with dimensions and part balloons</title>
+
+        <!-- FRONT VIEW: origin at base centre, 2.4 px per mm, y up -->
+        <g transform="translate(180 370) scale(2.4 -2.4)">
+          <line class="center" x1="0" y1="-5" x2="0" y2="136"/>
+          <line class="center" x1="-58" y1="105" x2="92" y2="105"/>
+          <rect class="part" x="-45" y="0" width="90" height="6"/>
+          <rect class="part" x="-17" y="6" width="34" height="46.5"/>
+          <rect class="part-near" x="-30" y="52.5" width="60" height="4"/>
+          <rect class="part" x="-50" y="56.5" width="100" height="4"/>
+          <rect class="part" x="-50" y="60.5" width="4" height="59.5"/>
+          <rect class="part" x="46" y="60.5" width="4" height="59.5"/>
+          <rect class="part-near" x="50" y="81.75" width="34" height="46.5"/>
+          <rect class="part" x="-19" y="86" width="38" height="38"/>
+          <circle class="part-near" cx="0" cy="105" r="15"/>
+          <circle class="hole" cx="0" cy="105" r="10"/>
+          <circle class="glass" cx="0" cy="105" r="7"/>
+          <circle class="hole" cx="-48" cy="105" r="3"/>
+          <circle class="hole" cx="67" cy="105" r="6"/>
+        </g>
+        <!-- front view dimensions (px) -->
+        <line class="ext" x1="60" y1="370" x2="24" y2="370"/>
+        <line class="ext" x1="300" y1="62.2" x2="24" y2="62.2"/>
+        <line class="dim" x1="30" y1="370" x2="30" y2="62.2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        <text x="24" y="216" transform="rotate(-90 24 216)" text-anchor="middle">128</text>
+        <line class="ext" x1="60" y1="378" x2="60" y2="400"/>
+        <line class="ext" x1="381.6" y1="282" x2="381.6" y2="400"/>
+        <line class="dim" x1="60" y1="394" x2="381.6" y2="394" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        <text x="220" y="389" text-anchor="middle">134</text>
+        <text class="viewname" x="180" y="425" text-anchor="middle">Front view, looking into the lens</text>
+
+        <!-- balloons, keyed to the parts list -->
+        <g class="balloon"><line class="leader" x1="134" y1="74" x2="106" y2="40"/><circle cx="98" cy="32" r="11"/><text x="98" y="32">1</text></g>
+        <g class="balloon"><line class="leader" x1="196" y1="104" x2="226" y2="40"/><circle cx="232" cy="30" r="11"/><text x="232" y="30">2</text></g>
+        <g class="balloon"><line class="leader" x1="206" y1="290" x2="252" y2="300"/><circle cx="263" cy="302" r="11"/><text x="263" y="302">3</text></g>
+        <g class="balloon"><line class="leader" x1="370" y1="74" x2="398" y2="44"/><circle cx="405" cy="36" r="11"/><text x="405" y="36">4</text></g>
+        <g class="balloon"><line class="leader" x1="62" y1="200" x2="78" y2="246"/><circle cx="82" cy="257" r="11"/><text x="82" y="257">5</text></g>
+        <g class="balloon"><line class="leader" x1="238" y1="240" x2="300" y2="246"/><circle cx="311" cy="247" r="11"/><text x="311" y="247">6</text></g>
+        <g class="balloon"><line class="leader" x1="86" y1="362" x2="66" y2="336"/><circle cx="60" cy="327" r="11"/><text x="60" y="327">7</text></g>
+
+        <!-- SIDE VIEW: origin at base centre, lens points left -->
+        <g transform="translate(590 370) scale(2.4 -2.4)">
+          <line class="center" x1="0" y1="-5" x2="0" y2="136"/>
+          <rect class="part" x="-45" y="0" width="90" height="6"/>
+          <rect class="part" x="-14.25" y="6" width="28.5" height="46.5"/>
+          <rect class="part-near" x="-30" y="52.5" width="60" height="4"/>
+          <rect class="part" x="-25" y="56.5" width="50" height="4"/>
+          <rect class="part" x="-25" y="60.5" width="50" height="59.5"/>
+          <rect class="part" x="-57" y="90" width="35" height="30"/>
+          <rect class="part-near" x="-60" y="88" width="3" height="34"/>
+          <rect class="part-near" x="-14.25" y="81.75" width="28.5" height="46.5"/>
+          <circle class="hole" cx="0" cy="105" r="10"/>
+          <line class="center" x1="-14" y1="105" x2="40" y2="105"/>
+          <line class="sight" x1="-60" y1="105" x2="-104" y2="105"/>
+        </g>
+        <!-- centre-of-mass symbol on the tilt axis -->
+        <g transform="translate(590 118)">
+          <circle r="5.5" fill="var(--sheet)" stroke="var(--ink)" stroke-width="1"/>
+          <path d="M0 0 L5.5 0 A5.5 5.5 0 0 1 0 5.5 Z M0 0 L-5.5 0 A5.5 5.5 0 0 1 0 -5.5 Z" fill="var(--ink)"/>
+        </g>
+        <line class="leader" x1="600" y1="40" x2="593" y2="112"/>
+        <text x="735" y="22" text-anchor="end">Tilt axis through the</text>
+        <text x="735" y="35" text-anchor="end">camera centre of mass</text>
+        <text class="accent" x="356" y="112">Line of sight</text>
+        <!-- tilt range arc -->
+        <path class="dim" d="M 503.4 68 A 100 100 0 0 1 581.3 18.4" marker-end="url(#arrow)"/>
+        <text x="496" y="72" text-anchor="end">Tilt −10° to +80°</text>
+        <!-- axis height dimension -->
+        <line class="ext" x1="700" y1="118" x2="726" y2="118"/>
+        <line class="ext" x1="700" y1="370" x2="726" y2="370"/>
+        <line class="dim" x1="718" y1="370" x2="718" y2="118" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        <text x="712" y="244" transform="rotate(-90 712 244)" text-anchor="middle">105 tilt axis</text>
+        <text class="viewname" x="560" y="425" text-anchor="middle">Side view, pan ±150°</text>
+
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 1 L10 5 L0 9 Z" fill="var(--line)"/>
+          </marker>
+        </defs>
+      </svg>
+    </div>
+    <figcaption>General arrangement. The camera sits in a cradle between the yoke arms so the tilt axis passes through its centre of mass; the gimbal then holds position with almost no servo torque. Balloon numbers match the parts list. Overall size about 134 × 90 × 128 mm.</figcaption>
+  </figure>
+
+  <section class="split">
+    <div class="prose">
+      <h2>What it does</h2>
+      <p>The camera streams frames to the Jetson. The detector finds the drone, the tracker keeps its identity, and the Kalman filter predicts where it will be by the time the servos finish moving. The gimbal is told to point at that predicted position, not the last seen one, which cancels most of the system's own delay.</p>
+      <p>The payload is a camera only. Everything the gimbal does is pointing and recording, which is what the paper measures.</p>
+    </div>
+    <div class="figures">
+      <div><span class="k">Field of view</span><span class="v">22.2°</span><span class="w">IMX477 sensor, 6.29 mm wide, behind a 16 mm lens</span></div>
+      <div><span class="k">Angle per pixel</span><span class="v">0.035°</span><span class="w">At the 640 px inference width</span></div>
+      <div><span class="k">Servo step</span><span class="v">0.088°</span><span class="w">4096 counts per turn, about 2.5 px of image</span></div>
+      <div><span class="k">Slew rate</span><span class="v">340°/s</span><span class="w">XL430 no-load speed at 11.1 V</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="prose">
+      <h2>Why a narrow lens</h2>
+      <p>A 35 cm drone at 100 m spans 0.2°. Through the 22° lens that is about 6 px at 640 px wide; through a 60° webcam it is about 2 px, below what the detector reliably finds. The narrow lens loses the drone faster when it turns, so it leans on the forecast and on fast servos. A drone crossing at 20 m/s, 30 m away, moves about 38°/s, well inside the servos' 340°/s.</p>
+    </div>
+  </section>
+
+  <!-- Control loop -->
+  <figure>
+    <div class="drawing">
+      <svg viewBox="0 0 980 250" role="img" aria-labelledby="loop-title">
+        <title id="loop-title">Control loop from camera to servos, with the time each stage takes, and encoder feedback into the forecast</title>
+        <defs>
+          <marker id="flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 1 L10 5 L0 9 Z" fill="var(--amber)"/></marker>
+          <marker id="fb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 1 L10 5 L0 9 Z" fill="var(--line)"/></marker>
+        </defs>
+        <g>
+          <rect class="node" x="20" y="60" width="130" height="74"/>
+          <text class="node-title" x="34" y="86">Camera</text><text x="34" y="104">IMX477, 30 fps</text><text class="ms" x="34" y="124">33 ms</text>
+          <rect class="node" x="182" y="60" width="140" height="74"/>
+          <text class="node-title" x="196" y="86">Detector</text><text x="196" y="104">YOLO26s, TensorRT</text><text class="ms" x="196" y="124">15–25 ms, est.</text>
+          <rect class="node" x="354" y="60" width="130" height="74"/>
+          <text class="node-title" x="368" y="86">Tracker</text><text x="368" y="104">BoT-SORT</text><text class="ms" x="368" y="124">about 1 ms</text>
+          <rect class="node" x="516" y="60" width="140" height="74"/>
+          <text class="node-title" x="530" y="86">Forecast</text><text x="530" y="104">Kalman on angles</text><text class="ms" x="530" y="124">under 1 ms</text>
+          <rect class="node" x="688" y="60" width="130" height="74"/>
+          <text class="node-title" x="702" y="86">Pointing</text><text x="702" y="104">Aim at forecast</text><text class="ms" x="702" y="124">1 ms, 1 Mbps bus</text>
+          <rect class="node" x="850" y="60" width="110" height="74"/>
+          <text class="node-title" x="864" y="86">Servos</text><text x="864" y="104">XL430 × 2</text><text class="ms" x="864" y="124">about 30 ms</text>
+        </g>
+        <path class="flow" d="M150 97 H180" marker-end="url(#flow)"/>
+        <path class="flow" d="M322 97 H352" marker-end="url(#flow)"/>
+        <path class="flow" d="M484 97 H514" marker-end="url(#flow)"/>
+        <path class="flow" d="M656 97 H686" marker-end="url(#flow)"/>
+        <path class="flow" d="M818 97 H848" marker-end="url(#flow)"/>
+        <path class="feedback" d="M905 134 V190 H586 V136" marker-end="url(#fb)"/>
+        <text x="745" y="208" text-anchor="middle">Encoders report pan and tilt angles every cycle</text>
+        <path class="feedback" d="M905 60 V30 H85 V58" marker-end="url(#fb)"/>
+        <text x="495" y="22" text-anchor="middle">The gimbal moves the camera, which changes the next frame</text>
+        <text x="20" y="238">Estimated delay from photons to servo motion: about 80–90 ms. This is the τ the forecast looks ahead by.</text>
+      </svg>
+    </div>
+    <figcaption>Control loop. Amber is the path a measurement takes; dashed lines are feedback. Delays other than the camera are estimates until measured on the built rig.</figcaption>
+  </figure>
+
+  <section class="split">
+    <div class="prose">
+      <h2>Pointing in angles, not pixels</h2>
+      <p>The current software predicts in image pixels and corrects for camera motion with optical flow. On the gimbal the encoders say exactly where the camera points, so the filter can work in pan and tilt angles instead. Camera motion stops being an error source to estimate and becomes a known input.</p>
+      <p>At 38°/s, an 85 ms delay is 3.2° of lag, about one seventh of the frame. Aiming at the forecast removes most of it. Comparing the two is the first experiment.</p>
+    </div>
+    <pre><span style="color:var(--line)"># every frame, after detection and tracking</span>
+az = pan_encoder  + (u - cx) * deg_per_px
+el = tilt_encoder - (v - cy) * deg_per_px
+
+kalman.update([az, el])          <span style="color:var(--line)"># constant velocity, q tuned</span>
+goal = kalman.forecast(tau)      <span style="color:var(--line)"># tau = measured delay</span>
+
+pan.set_goal_position(clamp(goal.az, -150, 150))
+tilt.set_goal_position(clamp(goal.el, -10, 80))</pre>
+  </section>
+
+  <!-- Parts list -->
+  <section>
+    <div class="prose">
+      <h2>Parts list</h2>
+      <p class="note">Items 1–7 appear in the drawing. Items 8–14 are electronics and support. Prices are approximate list prices in US dollars; check suppliers before ordering.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Item</th><th>Part</th><th>Why this one</th><th class="num">Qty</th><th class="num">Approx. USD</th></tr></thead>
+        <tbody>
+          <tr><td class="item"><span class="item-mark">1</span></td><td>Arducam IMX477 12 MP camera for Jetson, CSI</td><td>Large sensor, takes C-mount lenses, Arducam ships Jetson drivers</td><td class="num">1</td><td class="num">65</td></tr>
+          <tr><td class="item"><span class="item-mark">2</span></td><td>16 mm C-mount telephoto lens</td><td>22.2° field of view; small drones get 3× more pixels</td><td class="num">1</td><td class="num">50</td></tr>
+          <tr><td class="item"><span class="item-mark">3</span></td><td>Robotis Dynamixel XL430-W250-T, pan</td><td>Position feedback, 0.088° steps, 1.4 N·m stall</td><td class="num">1</td><td class="num">50</td></tr>
+          <tr><td class="item"><span class="item-mark">4</span></td><td>Robotis Dynamixel XL430-W250-T, tilt</td><td>Same servo on both axes; one set of spares</td><td class="num">1</td><td class="num">50</td></tr>
+          <tr><td class="item"><span class="item-mark">5</span></td><td>Yoke and camera cradle, 3D printed PETG</td><td>Cradle position sets the camera's balance on the tilt axis</td><td class="num">1</td><td class="num">5</td></tr>
+          <tr><td class="item"><span class="item-mark">6</span></td><td>Pan turntable with servo horn, printed PETG</td><td>Spreads the yoke load across the horn</td><td class="num">1</td><td class="num">2</td></tr>
+          <tr><td class="item"><span class="item-mark">7</span></td><td>Base plate with 1/4"-20 brass insert</td><td>Mounts on any camera tripod</td><td class="num">1</td><td class="num">3</td></tr>
+          <tr><td class="item"><span class="item-mark offsheet">8</span></td><td>NVIDIA Jetson Orin Nano Super Developer Kit, 8 GB</td><td>Runs the whole loop on the rig, no laptop in the field</td><td class="num">1</td><td class="num">249</td></tr>
+          <tr><td class="item"><span class="item-mark offsheet">9</span></td><td>Robotis U2D2, USB to TTL bus</td><td>One USB port drives both servos</td><td class="num">1</td><td class="num">35</td></tr>
+          <tr><td class="item"><span class="item-mark offsheet">10</span></td><td>Robotis U2D2 Power Hub Board</td><td>Feeds 12 V to the servo bus</td><td class="num">1</td><td class="num">20</td></tr>
+          <tr><td class="item"><span class="item-mark offsheet">11</span></td><td>12 V 5 A power supply</td><td>Two XL430s peak near 2.6 A together</td><td class="num">1</td><td class="num">15</td></tr>
+          <tr><td class="item"><span class="item-mark offsheet">12</span></td><td>Latching emergency-stop switch</td><td>Cuts servo power by hand at any moment</td><td class="num">1</td><td class="num">10</td></tr>
+          <tr><td class="item"><span class="item-mark offsheet">13</span></td><td>256 GB NVMe SSD</td><td>JetPack, models and recorded video</td><td class="num">1</td><td class="num">30</td></tr>
+          <tr><td class="item"><span class="item-mark offsheet">14</span></td><td>Tripod, 1/4"-20 screw, 3 kg rating</td><td>Stable, levelled base outdoors</td><td class="num">1</td><td class="num">40</td></tr>
+        </tbody>
+        <tfoot><tr><td></td><td colspan="3">Total</td><td class="num data">624</td></tr></tfoot>
+      </table>
+    </div>
+    <p class="note">Lower-cost first build: skip the Jetson (item 8) and run the loop on the existing laptop with the RTX 4060 over a USB cable, about 375 USD. The camera then needs a USB adapter or a USB3 camera with a C-mount.</p>
+  </section>
+
+  <!-- Wiring -->
+  <figure>
+    <div class="drawing">
+      <svg viewBox="0 0 900 345" role="img" aria-labelledby="wire-title">
+        <title id="wire-title">Wiring: power from the 12 V supply through the emergency stop to the servo bus; data from the Jetson over USB to the U2D2 and along the servo bus; camera over CSI</title>
+        <rect class="node" x="30" y="40" width="150" height="62"/><text class="node-title" x="44" y="66">Camera (1)</text><text x="44" y="86">IMX477</text>
+        <rect class="node" x="300" y="30" width="190" height="96"/><text class="node-title" x="314" y="56">Jetson Orin Nano (8)</text><text x="314" y="76">Detector, tracker,</text><text x="314" y="93">forecast, pointing</text><text x="314" y="112">Own 19 V adapter</text>
+        <rect class="node" x="620" y="40" width="140" height="62"/><text class="node-title" x="634" y="66">Laptop</text><text x="634" y="86">Live HUD view</text>
+        <rect class="node" x="320" y="190" width="150" height="56"/><text class="node-title" x="334" y="214">U2D2 (9)</text><text x="334" y="232">USB to TTL</text>
+        <rect class="node" x="320" y="268" width="150" height="50"/><text class="node-title" x="334" y="290">Power Hub (10)</text><text x="334" y="307">12 V onto the bus</text>
+        <rect class="node" x="580" y="190" width="130" height="56"/><text class="node-title" x="594" y="214">Pan servo (3)</text><text x="594" y="232">Bus ID 1</text>
+        <rect class="node" x="750" y="190" width="130" height="56"/><text class="node-title" x="764" y="214">Tilt servo (4)</text><text x="764" y="232">Bus ID 2</text>
+        <rect class="node" x="30" y="268" width="130" height="50"/><text class="node-title" x="44" y="290">12 V 5 A (11)</text><text x="44" y="307">Mains supply</text>
+        <rect class="node" x="190" y="268" width="100" height="50"/><text class="node-title" x="204" y="290">E-stop (12)</text><text x="204" y="307">Latching</text>
+
+        <path class="cam" d="M180 71 H298"/><text x="196" y="64">CSI, 22 pin</text>
+        <path class="sig" d="M490 71 H618" stroke-dasharray="6 5"/><text x="500" y="64">Wi-Fi or Ethernet</text>
+        <path class="sig" d="M395 126 V188"/><text x="402" y="160">USB</text>
+        <path class="sig" d="M395 246 V266"/>
+        <path class="sig" d="M470 283 H630 V248"/><text x="482" y="276">TTL, 1 Mbps</text>
+        <path class="sig" d="M710 210 H748"/>
+        <path class="pwr" d="M710 230 H748"/>
+        <path class="pwr" d="M160 293 H188"/>
+        <path class="pwr" d="M290 293 H318"/>
+        <path class="pwr" d="M470 302 H660 V248"/>
+        <text x="482" y="336">Data and 12 V share the 3-pin bus cable to both servos</text>
+
+        <g transform="translate(30 160)">
+          <line class="pwr" x1="0" y1="0" x2="26" y2="0"/><text x="34" y="4">Power</text>
+          <line class="sig" x1="0" y1="22" x2="26" y2="22"/><text x="34" y="26">Data</text>
+          <line class="cam" x1="0" y1="44" x2="26" y2="44"/><text x="34" y="48">Camera</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>Wiring. Servo power and logic share the 3-pin bus cable, so the e-stop cuts both servos at once while the Jetson keeps running and recording. Item numbers in brackets refer to the parts list.</figcaption>
+  </figure>
+
+  <section class="split">
+    <div class="prose">
+      <h2>Build order</h2>
+      <ol class="steps">
+        <li><span><b>Print the frame.</b> Yoke, cradle, turntable and base in PETG, 4 walls, 40% infill.</span></li>
+        <li><span><b>Configure the servos</b> in Dynamixel Wizard 2.0: IDs 1 and 2, 1 Mbps, pan limits ±150°, tilt −10° to +80°.</span></li>
+        <li><span><b>Assemble and balance.</b> Slide the camera in the cradle until it stays put with servo torque off.</span></li>
+        <li><span><b>Calibrate the camera</b> with an OpenCV checkerboard. Use the measured field of view in place of 22.2° (the <code>--hfov</code> option).</span></li>
+        <li><span><b>Export the detector</b> on the Jetson: <code>yolo export model=best.pt format=engine half=True</code>.</span></li>
+        <li><span><b>Measure the delay τ</b> by filming an on-screen millisecond timer and comparing it with the frame timestamp.</span></li>
+        <li><span><b>Close the loop indoors</b> on drone footage played on a monitor, then outdoors with a drone flown by a licensed pilot where flying is permitted.</span></li>
+      </ol>
+    </div>
+    <div class="prose">
+      <h2>Experiments for the paper</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Compare</th><th>Measure</th></tr></thead>
+          <tbody>
+            <tr><td>Aim at the last position vs the forecast at τ</td><td>RMS pointing error, time within 1° of centre</td></tr>
+            <tr><td>22° lens vs 60° lens</td><td>Detection range, target-loss rate</td></tr>
+            <tr><td>Encoder angles vs optical flow for camera motion</td><td>Forecast error at 0.5 s</td></tr>
+            <tr><td>YOLO26n vs YOLO26s on TensorRT</td><td>Delay, pointing error</td></tr>
+            <tr><td>Short occlusion, drone behind trees</td><td>Time to reacquire</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <p class="footer">CVR-001 rev A. Dimensions follow the XL430 body (28.5 × 46.5 × 34 mm); printed parts are to be modelled from this drawing. Timings marked as estimates are to be replaced with measurements from the built rig.</p>
+</main>
