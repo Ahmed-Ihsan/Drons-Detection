@@ -17,7 +17,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-HERE = Path(__file__).parent
+from common import PROJECT_ROOT, require_file, resolve_path, validate_positive
+
+HERE = PROJECT_ROOT
+DEFAULT_TUNE_VIDEOS = [HERE / "videos" / "drone_short_1.mp4", HERE / "videos" / "drone_short_2.mp4"]
+DEFAULT_EVAL_VIDEOS = [HERE / "videos" / "drone.mp4", HERE / "videos" / "drone_short_3.mp4"]
 
 
 class Kalman:
@@ -147,11 +151,14 @@ def camera_motion_for(video, cache_dir):
     if cache.exists():
         return np.load(cache)
     cap, cm, out = cv2.VideoCapture(str(video)), CameraMotion(), []
+    if not cap.isOpened():
+        raise RuntimeError(f"could not open video: {video}")
     while True:
         ok, frame = cap.read()
         if not ok:
             break
         out.append(cm(frame))
+    cap.release()
     out = np.array(out)
     np.save(cache, out)
     return out
@@ -208,9 +215,13 @@ def evaluate(pos, ids, motion, fps, model_cls, compensate, horizons_s, max_gap_s
 
 def load_video(video, out_dir):
     stem = Path(video).stem
-    cap = cv2.VideoCapture(video)
+    cap = cv2.VideoCapture(str(video))
+    if not cap.isOpened():
+        raise RuntimeError(f"could not open video: {video}")
     fps, w = cap.get(cv2.CAP_PROP_FPS) or 30, cap.get(cv2.CAP_PROP_FRAME_WIDTH)
-    pos, ids = load_track(out_dir / f"{stem}_hud_pointing.csv")
+    cap.release()
+    pos, ids = load_track(require_file(out_dir / f"{stem}_hud_pointing.csv",
+                                       f"pointing CSV for {stem} (run track_hud.py first)"))
     return stem, fps, w, pos, ids, camera_motion_for(video, out_dir)
 
 
@@ -230,15 +241,46 @@ def tune(videos, out_dir, horizon=0.5):
     return best
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--tune-on", nargs="+", default=["videos/drone_short_1.mp4", "videos/drone_short_2.mp4"])
-    parser.add_argument("--source", nargs="+", default=["videos/drone.mp4", "videos/drone_short_3.mp4"],
-                        help="evaluation videos (kept separate from the tuning videos)")
-    parser.add_argument("--horizons", type=float, nargs="+", default=[0.25, 0.5, 1.0])
-    args = parser.parse_args()
+    parser.add_argument("--tune-on", nargs="+", default=None,
+                        help="tuning videos (default: videos/drone_short_1.mp4 videos/drone_short_2.mp4)")
+    parser.add_argument("--source", nargs="+", default=None,
+                        help="evaluation videos, kept separate from the tuning videos "
+                             "(default: videos/drone.mp4 videos/drone_short_3.mp4)")
+    parser.add_argument("--horizons", type=float, nargs="+", default=[0.25, 0.5, 1.0],
+                        help="forecast horizons in seconds")
+    return parser
+
+
+def parse_args(argv=None):
+    """Parse and validate arguments (videos and their pointing CSVs must exist)."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        for h in args.horizons:
+            validate_positive("--horizons", h)
+        def resolve_videos(values, defaults, label):
+            if values is None:
+                return [require_file(d, label) for d in defaults]
+            return [require_file(resolve_path(v, v), label) for v in values]
+
+        args.tune_on = resolve_videos(args.tune_on, DEFAULT_TUNE_VIDEOS, "tuning video")
+        args.source = resolve_videos(args.source, DEFAULT_EVAL_VIDEOS, "evaluation video")
+        out_dir = HERE / "results"
+        for video in args.tune_on + args.source:
+            require_file(out_dir / f"{video.stem}_hud_pointing.csv",
+                         f"pointing CSV for {video.stem} (run track_hud.py first)")
+    except (ValueError, FileNotFoundError) as e:
+        parser.error(str(e))
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
 
     out_dir = HERE / "results"
+    out_dir.mkdir(exist_ok=True)
     best = tune(args.tune_on, out_dir)
     methods = [
         ("hold (no motion)", Hold, {}),

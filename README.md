@@ -1,5 +1,9 @@
 # CVrobot
 
+> This is the [j7i4/Drons-Detection](https://github.com/j7i4/Drons-Detection) fork of
+> [Ahmed-Ihsan/Drons-Detection](https://github.com/Ahmed-Ihsan/Drons-Detection); all credit for
+> the original project goes to its author.
+
 Finds a drone in a camera feed, keeps track of it, and predicts where it will be a second from now,
 so a pan/tilt robot can aim at where the drone is going rather than where it was.
 
@@ -35,15 +39,31 @@ flowchart LR
 
 ## Quick start
 
-Python 3.12 and an NVIDIA GPU are recommended. The trained weights are in the repo, so tracking works
-without training anything.
+Python 3.12 is recommended; an NVIDIA GPU makes tracking and training much faster but is not
+required to install or run the code. The trained weights are in the repo, so tracking works
+without training anything. `track_hud.py` also needs **ffmpeg** on your PATH (a system package,
+e.g. `sudo apt install ffmpeg` or `sudo pacman -S ffmpeg`) to re-encode its output video.
 
 ```bash
-git clone https://github.com/Ahmed-Ihsan/Drons-Detection.git
+git clone https://github.com/j7i4/Drons-Detection.git
 cd Drons-Detection
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install -r requirements.txt
 ```
+
+Install options:
+
+- `requirements.txt` — direct dependencies with version ranges; installs on CPU-only machines
+  (Ultralytics pulls in PyTorch, which is large).
+- `requirements-cuda.txt` — the original author's exact pinned CUDA environment, kept for
+  reproducing the published results on an NVIDIA machine.
+- `requirements-dev.txt` — lightweight environment (no PyTorch) for the unit tests:
+  `python -m pytest`. Heavy imports are lazy, so `--help`, input validation, and the tests all
+  work in this environment.
+
+Default paths (model, sample videos, tracker config) resolve relative to the project directory,
+so the scripts can be run from any working directory; paths you pass explicitly are resolved
+relative to your current directory as usual.
 
 Render the tracking display for a video (written to `results/<name>_hud.mp4`):
 
@@ -66,7 +86,7 @@ python track_hud.py --source my_clip.mp4 --hfov 22.2 --lead 0.5 --show
 | [`predict_motion.py`](predict_motion.py) | Tunes the forecast on two clips and scores it on two others | `results/prediction_eval.csv` |
 | [`train_drone.py`](train_drone.py) | Retrains YOLO26s on the drone dataset; `--resume` continues a run | `runs/drone/<name>/` |
 | [`prepare_dataset.py`](prepare_dataset.py) | Unpacks the dataset zips and builds the train, val and test lists | `datasets/seraphim/seraphim.yaml` |
-| [`segment_video.py`](segment_video.py) | General YOLO instance segmentation on any video | `runs/segment/` |
+| [`examples/segment_video.py`](examples/segment_video.py) | General YOLO instance segmentation on any video (standalone example, not part of the drone pipeline) | `runs/segment/` |
 
 Useful options for `track_hud.py`:
 
@@ -158,7 +178,10 @@ Arabic interface. Drag to orbit, let it follow the simulated drone, and hold the
 ## Project layout
 
 ```
+common.py     Shared defaults, path resolution, and input validation
 configs/      Tracker settings (BoT-SORT, ByteTrack)
+examples/     Standalone examples (segmentation demo)
+tests/        Unit tests (pytest, no GPU or PyTorch needed)
 docs/         Hardware drawings and the 3D model
 fonts/        B612, the cockpit typeface used on the tracking display
 results/      Rendered videos, pointing CSVs, evaluation tables
@@ -177,6 +200,13 @@ when needed. For training, put the Seraphim zips in `datasets/seraphim/zips/` an
 - Train on the full Seraphim set, with birds and aircraft as hard negatives
 - Try an interacting-multiple-model filter to cut the 1-second error
 - Estimate range from the drone's apparent size
+
+## License
+
+No license has been chosen for this fork yet — that is an owner decision still to be made.
+Note that Ultralytics (below) is AGPL-3.0, which constrains how derivative work can be
+distributed, and the Seraphim dataset has its own terms. Check both before any official or
+commercial use.
 
 ## Credits
 

@@ -15,11 +15,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from ultralytics import YOLO
 
+from common import (DEFAULT_MODEL, DEFAULT_SOURCE, DEFAULT_TRACKER, PROJECT_ROOT,
+                    forecast_label, pointing_angles, require_ffmpeg, require_file,
+                    resolve_path, validate_non_negative, validate_positive, validate_range)
 from predict_motion import CameraMotion, KalmanCV
 
-HERE = Path(__file__).parent
+HERE = PROJECT_ROOT
 FONT_REGULAR = HERE / "fonts" / "B612-Regular.ttf"
 FONT_BOLD = HERE / "fonts" / "B612-Bold.ttf"
 
@@ -73,8 +75,9 @@ class Layer:
 
 
 class Renderer:
-    def __init__(self, w, h, scale, hfov, fps, title, subtitle, source_name):
+    def __init__(self, w, h, scale, hfov, fps, title, subtitle, source_name, lead=1.0):
         self.S, self.w, self.h, self.fps = scale, w, h, fps
+        self.lead = lead
         self.W, self.H = int(w * scale), int(h * scale)
         self.deg_per_px = hfov / w
         self.title, self.subtitle, self.source_name = title, subtitle, source_name
@@ -201,7 +204,7 @@ class Renderer:
             ("Pan", f"{signed(v['pan'])}°" if st["hit"] else dash),
             ("Tilt", f"{signed(v['tilt'])}°" if st["hit"] else dash),
             ("Off-axis", f"{v['err']:.1f}°" if st["hit"] else dash),
-            ("Forecast", "1.0 s ahead" if st["forecast"] is not None else dash),
+            ("Forecast", forecast_label(self.lead) if st["forecast"] is not None else dash),
         ]
         col_x = [100, 160, 232, 292, 352, 420]
         for (label, value), x in zip(fields, col_x):
@@ -244,11 +247,13 @@ def run(results, args, fps, raw_path, rows):
             h, w = r.orig_img.shape[:2]
             if renderer is None:
                 renderer = Renderer(w, h, args.scale, args.hfov, fps, "Drone tracking",
-                                    "YOLO26s detector, BoT-SORT tracker, Kalman forecast", Path(args.source).name)
+                                    "YOLO26s detector, BoT-SORT tracker, Kalman forecast",
+                                    Path(args.source).name, lead=args.lead)
                 writer = cv2.VideoWriter(str(raw_path), cv2.VideoWriter_fourcc(*"mp4v"), fps,
                                          (renderer.W, renderer.H))
-            c = (w / 2, h / 2)
-            deg_per_px = args.hfov / w
+                if not writer.isOpened():
+                    raise RuntimeError(f"could not open video writer for {raw_path} "
+                                       f"({renderer.W}x{renderer.H} @ {fps} fps)")
 
             # Keep the filter and the trail in the current frame's coordinates as the camera moves.
             A = cam(r.orig_img)
@@ -279,8 +284,8 @@ def run(results, args, fps, raw_path, rows):
                 trail.append(t)
                 last_seen, lost_for = t, 0
 
-                pan, tilt = (t[0] - c[0]) * deg_per_px, -(t[1] - c[1]) * deg_per_px
-                now = {"pan": pan, "tilt": tilt, "err": math.hypot(pan, tilt), "conf": conf}
+                pan, tilt, err = pointing_angles(t, w, h, args.hfov)
+                now = {"pan": pan, "tilt": tilt, "err": err, "conf": conf}
                 readout = now if readout is None else {k: readout[k] + 0.35 * (now[k] - readout[k]) for k in now}
                 st.update(id=target_id, conf=conf, box=box, t=t, readout=readout)
                 rows.append([frame, target_id, f"{conf:.3f}", round(t[0]), round(t[1]), f"{pan:.3f}", f"{tilt:.3f}"])
@@ -312,33 +317,68 @@ def run(results, args, fps, raw_path, rows):
             writer.release()
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="runs/drone/drone_yolo26s_20k/weights/best.pt")
-    parser.add_argument("--source", default="videos/drone.mp4")
-    parser.add_argument("--conf", type=float, default=0.1)
-    parser.add_argument("--tracker", default="configs/botsort_drone.yaml")
-    parser.add_argument("--hfov", type=float, default=60.0, help="camera horizontal field of view, degrees")
+    parser.add_argument("--model", default=None,
+                        help=f"trained weights (default: {DEFAULT_MODEL.relative_to(HERE)})")
+    parser.add_argument("--source", default=None,
+                        help=f"input video (default: {DEFAULT_SOURCE.relative_to(HERE)})")
+    parser.add_argument("--conf", type=float, default=0.1, help="detector confidence threshold, 0-1")
+    parser.add_argument("--tracker", default=None,
+                        help=f"tracker config YAML (default: {DEFAULT_TRACKER.relative_to(HERE)})")
+    parser.add_argument("--hfov", type=float, default=60.0, help="camera horizontal field of view, degrees (5-180)")
     parser.add_argument("--trail", type=int, default=45, help="trail length in frames")
     parser.add_argument("--lead", type=float, default=1.0, help="forecast horizon drawn, seconds (0 = off)")
     parser.add_argument("--q", type=float, default=1.0, help="Kalman process noise (tuned by predict_motion.py)")
     parser.add_argument("--scale", type=float, default=2.0, help="output resolution multiplier")
     parser.add_argument("--show", action="store_true", help="display frames live (q to quit)")
-    args = parser.parse_args()
+    return parser
 
-    cap = cv2.VideoCapture(args.source)
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30
+
+def parse_args(argv=None):
+    """Parse and validate arguments before any heavy model loading."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        validate_range("--conf", args.conf, 0.0, 1.0)
+        validate_range("--hfov", args.hfov, 5.0, 180.0)
+        validate_non_negative("--lead", args.lead)
+        validate_non_negative("--trail", args.trail)
+        validate_positive("--q", args.q)
+        validate_positive("--scale", args.scale)
+        args.model = require_file(resolve_path(args.model, DEFAULT_MODEL), "model file")
+        args.source = require_file(resolve_path(args.source, DEFAULT_SOURCE), "source video")
+        args.tracker = require_file(resolve_path(args.tracker, DEFAULT_TRACKER), "tracker config")
+        require_file(FONT_REGULAR, "HUD font")
+        require_file(FONT_BOLD, "HUD font")
+        require_ffmpeg()
+    except (ValueError, FileNotFoundError, RuntimeError) as e:
+        parser.error(str(e))
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
+
+    cap = cv2.VideoCapture(str(args.source))
+    if not cap.isOpened():
+        raise SystemExit(f"error: could not open source video: {args.source}")
+    fps = cap.get(cv2.CAP_PROP_FPS)
     cap.release()
+    if not fps or fps <= 0:
+        fps = 30
 
     out_dir = HERE / "results"
     out_dir.mkdir(exist_ok=True)
-    stem = Path(args.source).stem
+    stem = args.source.stem
     raw_path = out_dir / f"{stem}_hud_raw.mp4"
     out_path = out_dir / f"{stem}_hud.mp4"
     csv_path = out_dir / f"{stem}_hud_pointing.csv"
 
-    model = YOLO(args.model)
-    results = model.track(source=args.source, conf=args.conf, tracker=args.tracker,
+    from ultralytics import YOLO  # heavy import, after validation
+
+    model = YOLO(str(args.model))
+    results = model.track(source=str(args.source), conf=args.conf, tracker=str(args.tracker),
                           persist=True, stream=True, verbose=False)
 
     rows = []

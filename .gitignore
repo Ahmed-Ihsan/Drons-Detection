@@ -1,8 +1,9 @@
 # Python environment and caches (recreate with: uv venv --python 3.12 .venv && uv pip install -r requirements.txt)
 .venv/
 __pycache__/
+.pytest_cache/
 
-# Dataset: 18 GB, re-download with the URLs in prepare_dataset.py / Seraphim on Hugging Face
+# Dataset: 18 GB, Seraphim on Hugging Face; zips go in datasets/seraphim/zips/
 /datasets/
 
 # Pretrained base weights, re-downloaded automatically by Ultralytics
@@ -11,7 +12,7 @@ __pycache__/
 *.engine
 *.onnx
 
-# Regenerable outputs (rerun segment_video.py / track_drone.py)
+# Regenerable outputs (rerun examples/segment_video.py / track_drone.py)
 runs/segment/
 runs/track/
 runs/drone/*/weights/last.pt

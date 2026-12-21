@@ -1,0 +1,8 @@
+# Lightweight environment for the unit tests and --help/validation paths.
+# No PyTorch/Ultralytics: heavy imports are lazy, so tests run without them.
+#   python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+#   .venv/bin/python -m pytest
+numpy>=1.26,<3
+opencv-python-headless>=4.8,<6
+Pillow>=10,<14
+pytest>=8,<10

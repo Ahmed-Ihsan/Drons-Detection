@@ -2,28 +2,51 @@
 
 import argparse
 import csv
-from pathlib import Path
 
-from ultralytics import YOLO
+from common import (DEFAULT_MODEL, DEFAULT_SOURCE, DEFAULT_TRACKER, PROJECT_ROOT,
+                    require_file, resolve_path, validate_range)
 
-HERE = Path(__file__).parent
+HERE = PROJECT_ROOT
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="runs/drone/drone_yolo26s_20k/weights/best.pt")
-    parser.add_argument("--source", default="videos/drone.mp4")
-    parser.add_argument("--conf", type=float, default=0.1)
-    parser.add_argument("--tracker", default="configs/botsort_drone.yaml", help="tracker config YAML")
+    parser.add_argument("--model", default=None,
+                        help=f"trained weights (default: {DEFAULT_MODEL.relative_to(HERE)})")
+    parser.add_argument("--source", default=None,
+                        help=f"input video (default: {DEFAULT_SOURCE.relative_to(HERE)})")
+    parser.add_argument("--conf", type=float, default=0.1, help="detector confidence threshold, 0-1")
+    parser.add_argument("--tracker", default=None,
+                        help=f"tracker config YAML (default: {DEFAULT_TRACKER.relative_to(HERE)})")
     parser.add_argument("--show", action="store_true", help="display frames live")
-    args = parser.parse_args()
+    return parser
+
+
+def parse_args(argv=None):
+    """Parse and validate arguments before any heavy model loading."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        validate_range("--conf", args.conf, 0.0, 1.0)
+        args.model = require_file(resolve_path(args.model, DEFAULT_MODEL), "model file")
+        args.source = require_file(resolve_path(args.source, DEFAULT_SOURCE), "source video")
+        args.tracker = require_file(resolve_path(args.tracker, DEFAULT_TRACKER), "tracker config")
+    except (ValueError, FileNotFoundError) as e:
+        parser.error(str(e))
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
+
+    from ultralytics import YOLO  # heavy import, after validation
 
     out_dir = HERE / "runs" / "track"
-    model = YOLO(args.model)
+    model = YOLO(str(args.model))
     results = model.track(
-        source=args.source,
+        source=str(args.source),
         conf=args.conf,
-        tracker=args.tracker,
+        tracker=str(args.tracker),
         persist=True,
         save=True,
         show=args.show,
@@ -34,7 +57,7 @@ def main():
         exist_ok=True,
     )
 
-    csv_path = out_dir / "drone" / f"{Path(args.source).stem}_tracks.csv"
+    csv_path = out_dir / "drone" / f"{args.source.stem}_tracks.csv"
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     frames = detected = 0
     ids = set()
