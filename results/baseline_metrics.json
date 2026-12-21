@@ -1,0 +1,764 @@
+{
+  "generated": "2026-12-21 17:17 UTC",
+  "machine": {
+    "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "cpu_cores": 4,
+    "gpu": "none (CPU inference)",
+    "torch": "2.16.0+cpu",
+    "ultralytics": "8.4.251"
+  },
+  "model": "runs/drone/drone_yolo26s_20k/weights/best.pt",
+  "ground_truth_warning": "No human-annotated ground truth exists in this repo. Pointing CSVs are detector output (pseudo-GT); numbers against them measure self-agreement, not accuracy.",
+  "existing_results": {
+    "pointing_csvs": {
+      "drone": {
+        "video": {
+          "fps": 30.000087488104047,
+          "frames": 7201,
+          "width": 640,
+          "height": 512,
+          "duration_s": 240.03
+        },
+        "total_frames": 7201,
+        "frames_with_detection": 7026,
+        "coverage_pct": 97.57,
+        "detections": 7026,
+        "track_ids": 35,
+        "identity_transitions_single_target": 59,
+        "segments": 86,
+        "segments_per_id": 2.457,
+        "track_length_mean": 200.74,
+        "track_length_median": 112,
+        "track_length_max": 1028,
+        "mean_conf": 0.6007
+      },
+      "drone_short_1": {
+        "video": {
+          "fps": 30.0,
+          "frames": 320,
+          "width": 640,
+          "height": 512,
+          "duration_s": 10.67
+        },
+        "total_frames": 320,
+        "frames_with_detection": 314,
+        "coverage_pct": 98.12,
+        "detections": 314,
+        "track_ids": 2,
+        "identity_transitions_single_target": 6,
+        "segments": 9,
+        "segments_per_id": 4.5,
+        "track_length_mean": 157,
+        "track_length_median": 157.0,
+        "track_length_max": 308,
+        "mean_conf": 0.5982
+      },
+      "drone_short_2": {
+        "video": {
+          "fps": 30.0,
+          "frames": 314,
+          "width": 640,
+          "height": 512,
+          "duration_s": 10.47
+        },
+        "total_frames": 314,
+        "frames_with_detection": 314,
+        "coverage_pct": 100.0,
+        "detections": 314,
+        "track_ids": 1,
+        "identity_transitions_single_target": 0,
+        "segments": 1,
+        "segments_per_id": 1.0,
+        "track_length_mean": 314,
+        "track_length_median": 314,
+        "track_length_max": 314,
+        "mean_conf": 0.6114
+      },
+      "drone_short_3": {
+        "video": {
+          "fps": 30.0,
+          "frames": 300,
+          "width": 640,
+          "height": 512,
+          "duration_s": 10.0
+        },
+        "total_frames": 300,
+        "frames_with_detection": 245,
+        "coverage_pct": 81.67,
+        "detections": 245,
+        "track_ids": 5,
+        "identity_transitions_single_target": 4,
+        "segments": 6,
+        "segments_per_id": 1.2,
+        "track_length_mean": 49,
+        "track_length_median": 31,
+        "track_length_max": 123,
+        "mean_conf": 0.5375
+      }
+    },
+    "prediction_eval_pooled": {
+      "Kalman CA q=0.1|cam_comp=no|h=0.25s": {
+        "n": 6767,
+        "mean_px_weighted": 8.11,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "Kalman CA q=0.1|cam_comp=no|h=0.5s": {
+        "n": 6534,
+        "mean_px_weighted": 19.23,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "Kalman CA q=0.1|cam_comp=no|h=1.0s": {
+        "n": 6090,
+        "mean_px_weighted": 60.77,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "Kalman CA q=0.1|cam_comp=yes|h=0.25s": {
+        "n": 6767,
+        "mean_px_weighted": 8.02,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "Kalman CA q=0.1|cam_comp=yes|h=0.5s": {
+        "n": 6534,
+        "mean_px_weighted": 18.95,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "Kalman CA q=0.1|cam_comp=yes|h=1.0s": {
+        "n": 6090,
+        "mean_px_weighted": 59.58,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "Kalman CV q=1.0|cam_comp=no|h=0.25s": {
+        "n": 6767,
+        "mean_px_weighted": 6.96,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "Kalman CV q=1.0|cam_comp=no|h=0.5s": {
+        "n": 6534,
+        "mean_px_weighted": 15.15,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "Kalman CV q=1.0|cam_comp=no|h=1.0s": {
+        "n": 6090,
+        "mean_px_weighted": 39.42,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "Kalman CV q=1.0|cam_comp=yes|h=0.25s": {
+        "n": 6767,
+        "mean_px_weighted": 6.86,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "Kalman CV q=1.0|cam_comp=yes|h=0.5s": {
+        "n": 6534,
+        "mean_px_weighted": 14.85,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "Kalman CV q=1.0|cam_comp=yes|h=1.0s": {
+        "n": 6090,
+        "mean_px_weighted": 38.47,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "hold (no motion)|cam_comp=no|h=0.25s": {
+        "n": 6767,
+        "mean_px_weighted": 15.97,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "hold (no motion)|cam_comp=no|h=0.5s": {
+        "n": 6534,
+        "mean_px_weighted": 28.44,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "hold (no motion)|cam_comp=no|h=1.0s": {
+        "n": 6090,
+        "mean_px_weighted": 50.8,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "hold (no motion)|cam_comp=yes|h=0.25s": {
+        "n": 6767,
+        "mean_px_weighted": 15.49,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "hold (no motion)|cam_comp=yes|h=0.5s": {
+        "n": 6534,
+        "mean_px_weighted": 27.56,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      },
+      "hold (no motion)|cam_comp=yes|h=1.0s": {
+        "n": 6090,
+        "mean_px_weighted": 49.21,
+        "note": "pooled from per-video means weighted by n; medians cannot be pooled from the summary CSV and are not reported pooled"
+      }
+    }
+  },
+  "ellipse_calibration": {
+    "sigma_current": 0.62,
+    "tune_videos": [
+      "drone_short_1",
+      "drone_short_2"
+    ],
+    "eval_videos": [
+      "drone",
+      "drone_short_3"
+    ],
+    "horizons": {
+      "0.25": {
+        "tune_n": 587,
+        "eval_n": 6767,
+        "coverage_current_tune": 0.9574,
+        "coverage_current_eval": 0.893,
+        "coverage_current_eval_per_video": {
+          "drone": 0.8923,
+          "drone_short_3": 0.9184
+        },
+        "sigma90_tuned": 0.5275,
+        "coverage_tuned_on_eval": 0.8552,
+        "sigma90_eval_oracle": 0.6439
+      },
+      "0.5": {
+        "tune_n": 572,
+        "eval_n": 6534,
+        "coverage_current_tune": 0.9371,
+        "coverage_current_eval": 0.8639,
+        "coverage_current_eval_per_video": {
+          "drone": 0.8619,
+          "drone_short_3": 0.9405
+        },
+        "sigma90_tuned": 0.5524,
+        "coverage_tuned_on_eval": 0.8333,
+        "sigma90_eval_oracle": 0.7352
+      },
+      "1.0": {
+        "tune_n": 548,
+        "eval_n": 6090,
+        "coverage_current_tune": 0.9088,
+        "coverage_current_eval": 0.8411,
+        "coverage_current_eval_per_video": {
+          "drone": 0.8396,
+          "drone_short_3": 0.9145
+        },
+        "sigma90_tuned": 0.6072,
+        "coverage_tuned_on_eval": 0.8371,
+        "sigma90_eval_oracle": 0.8251
+      }
+    }
+  },
+  "false_positives": {
+    "person-bicycle-car": {
+      "video": {
+        "fps": 12.0,
+        "frames": 647,
+        "width": 768,
+        "height": 432,
+        "duration_s": 53.92
+      },
+      "frames_processed": 647,
+      "pass_conf": 0.05,
+      "mean_ms_per_frame": 106.0,
+      "fp_per_minute": {
+        "0.1": 309.37,
+        "0.25": 155.8,
+        "0.4": 92.36
+      },
+      "detections_at_threshold": {
+        "0.1": 278,
+        "0.25": 140,
+        "0.4": 83
+      },
+      "max_conf": 0.912
+    },
+    "street-traffic": {
+      "video": {
+        "fps": 30.0,
+        "frames": 311,
+        "width": 960,
+        "height": 540,
+        "duration_s": 10.37
+      },
+      "frames_processed": 311,
+      "pass_conf": 0.05,
+      "mean_ms_per_frame": 120.2,
+      "fp_per_minute": {
+        "0.1": 248.87,
+        "0.25": 109.97,
+        "0.4": 52.09
+      },
+      "detections_at_threshold": {
+        "0.1": 43,
+        "0.25": 19,
+        "0.4": 9
+      },
+      "max_conf": 0.561
+    }
+  },
+  "sweep_short_videos": {
+    "default": {
+      "conf": 0.1,
+      "config_changes": [
+        "default config"
+      ],
+      "per_video": {
+        "drone_short_1": {
+          "total_frames": 320,
+          "frames_with_detection": 314,
+          "coverage_pct": 98.12,
+          "detections": 314,
+          "track_ids": 2,
+          "identity_transitions_single_target": 6,
+          "segments": 9,
+          "segments_per_id": 4.5,
+          "track_length_mean": 157,
+          "track_length_median": 157.0,
+          "track_length_max": 308,
+          "mean_conf": 0.5981,
+          "matched_frames": 314,
+          "matched_id_switches": 6,
+          "matched_track_ids": 2,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 153.8
+        },
+        "drone_short_2": {
+          "total_frames": 314,
+          "frames_with_detection": 314,
+          "coverage_pct": 100.0,
+          "detections": 314,
+          "track_ids": 1,
+          "identity_transitions_single_target": 0,
+          "segments": 1,
+          "segments_per_id": 1.0,
+          "track_length_mean": 314,
+          "track_length_median": 314,
+          "track_length_max": 314,
+          "mean_conf": 0.6114,
+          "matched_frames": 314,
+          "matched_id_switches": 0,
+          "matched_track_ids": 1,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 143.9
+        },
+        "drone_short_3": {
+          "total_frames": 300,
+          "frames_with_detection": 245,
+          "coverage_pct": 81.67,
+          "detections": 245,
+          "track_ids": 4,
+          "identity_transitions_single_target": 3,
+          "segments": 5,
+          "segments_per_id": 1.25,
+          "track_length_mean": 61.25,
+          "track_length_median": 29.5,
+          "track_length_max": 185,
+          "mean_conf": 0.5406,
+          "matched_frames": 245,
+          "matched_id_switches": 3,
+          "matched_track_ids": 4,
+          "ref_frames": 245,
+          "mean_ms_per_frame": 148.9
+        }
+      },
+      "totals": {
+        "coverage_pct_mean": 93.26,
+        "track_ids_total": 7,
+        "matched_id_switches_total": 9,
+        "matched_frames_total": 873,
+        "segments_total": 15,
+        "mean_ms_per_frame": 148.9
+      }
+    },
+    "gmc_none": {
+      "conf": 0.1,
+      "config_changes": [
+        "gmc_method: sparseOptFlow -> gmc_method: none"
+      ],
+      "per_video": {
+        "drone_short_1": {
+          "total_frames": 320,
+          "frames_with_detection": 314,
+          "coverage_pct": 98.12,
+          "detections": 314,
+          "track_ids": 2,
+          "identity_transitions_single_target": 6,
+          "segments": 9,
+          "segments_per_id": 4.5,
+          "track_length_mean": 157,
+          "track_length_median": 157.0,
+          "track_length_max": 307,
+          "mean_conf": 0.5981,
+          "matched_frames": 314,
+          "matched_id_switches": 6,
+          "matched_track_ids": 2,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 138.3
+        },
+        "drone_short_2": {
+          "total_frames": 314,
+          "frames_with_detection": 314,
+          "coverage_pct": 100.0,
+          "detections": 314,
+          "track_ids": 1,
+          "identity_transitions_single_target": 0,
+          "segments": 1,
+          "segments_per_id": 1.0,
+          "track_length_mean": 314,
+          "track_length_median": 314,
+          "track_length_max": 314,
+          "mean_conf": 0.6114,
+          "matched_frames": 314,
+          "matched_id_switches": 0,
+          "matched_track_ids": 1,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 133.6
+        },
+        "drone_short_3": {
+          "total_frames": 300,
+          "frames_with_detection": 245,
+          "coverage_pct": 81.67,
+          "detections": 245,
+          "track_ids": 4,
+          "identity_transitions_single_target": 3,
+          "segments": 5,
+          "segments_per_id": 1.25,
+          "track_length_mean": 61.25,
+          "track_length_median": 29.5,
+          "track_length_max": 185,
+          "mean_conf": 0.5406,
+          "matched_frames": 245,
+          "matched_id_switches": 3,
+          "matched_track_ids": 4,
+          "ref_frames": 245,
+          "mean_ms_per_frame": 131.6
+        }
+      },
+      "totals": {
+        "coverage_pct_mean": 93.26,
+        "track_ids_total": 7,
+        "matched_id_switches_total": 9,
+        "matched_frames_total": 873,
+        "segments_total": 15,
+        "mean_ms_per_frame": 134.6
+      }
+    },
+    "conf_0.25": {
+      "conf": 0.25,
+      "config_changes": [
+        "default config"
+      ],
+      "per_video": {
+        "drone_short_1": {
+          "total_frames": 320,
+          "frames_with_detection": 296,
+          "coverage_pct": 92.5,
+          "detections": 296,
+          "track_ids": 3,
+          "identity_transitions_single_target": 6,
+          "segments": 17,
+          "segments_per_id": 5.667,
+          "track_length_mean": 98.67,
+          "track_length_median": 11,
+          "track_length_max": 278,
+          "mean_conf": 0.6214,
+          "matched_frames": 296,
+          "matched_id_switches": 6,
+          "matched_track_ids": 3,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 150.7
+        },
+        "drone_short_2": {
+          "total_frames": 314,
+          "frames_with_detection": 314,
+          "coverage_pct": 100.0,
+          "detections": 314,
+          "track_ids": 1,
+          "identity_transitions_single_target": 0,
+          "segments": 1,
+          "segments_per_id": 1.0,
+          "track_length_mean": 314,
+          "track_length_median": 314,
+          "track_length_max": 314,
+          "mean_conf": 0.6114,
+          "matched_frames": 314,
+          "matched_id_switches": 0,
+          "matched_track_ids": 1,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 155.3
+        },
+        "drone_short_3": {
+          "total_frames": 300,
+          "frames_with_detection": 228,
+          "coverage_pct": 76.0,
+          "detections": 228,
+          "track_ids": 4,
+          "identity_transitions_single_target": 3,
+          "segments": 7,
+          "segments_per_id": 1.75,
+          "track_length_mean": 57,
+          "track_length_median": 21.0,
+          "track_length_max": 185,
+          "mean_conf": 0.5665,
+          "matched_frames": 228,
+          "matched_id_switches": 3,
+          "matched_track_ids": 4,
+          "ref_frames": 245,
+          "mean_ms_per_frame": 140.7
+        }
+      },
+      "totals": {
+        "coverage_pct_mean": 89.5,
+        "track_ids_total": 8,
+        "matched_id_switches_total": 9,
+        "matched_frames_total": 838,
+        "segments_total": 25,
+        "mean_ms_per_frame": 149.0
+      }
+    },
+    "conf_0.05": {
+      "conf": 0.05,
+      "config_changes": [
+        "default config"
+      ],
+      "per_video": {
+        "drone_short_1": {
+          "total_frames": 320,
+          "frames_with_detection": 319,
+          "coverage_pct": 99.69,
+          "detections": 319,
+          "track_ids": 2,
+          "identity_transitions_single_target": 4,
+          "segments": 5,
+          "segments_per_id": 2.5,
+          "track_length_mean": 159.5,
+          "track_length_median": 159.5,
+          "track_length_max": 317,
+          "mean_conf": 0.5898,
+          "matched_frames": 314,
+          "matched_id_switches": 4,
+          "matched_track_ids": 2,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 132.5
+        },
+        "drone_short_2": {
+          "total_frames": 314,
+          "frames_with_detection": 314,
+          "coverage_pct": 100.0,
+          "detections": 314,
+          "track_ids": 1,
+          "identity_transitions_single_target": 0,
+          "segments": 1,
+          "segments_per_id": 1.0,
+          "track_length_mean": 314,
+          "track_length_median": 314,
+          "track_length_max": 314,
+          "mean_conf": 0.6114,
+          "matched_frames": 314,
+          "matched_id_switches": 0,
+          "matched_track_ids": 1,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 150.0
+        },
+        "drone_short_3": {
+          "total_frames": 300,
+          "frames_with_detection": 245,
+          "coverage_pct": 81.67,
+          "detections": 246,
+          "track_ids": 4,
+          "identity_transitions_single_target": 3,
+          "segments": 5,
+          "segments_per_id": 1.25,
+          "track_length_mean": 61.5,
+          "track_length_median": 30.0,
+          "track_length_max": 185,
+          "mean_conf": 0.5386,
+          "matched_frames": 245,
+          "matched_id_switches": 3,
+          "matched_track_ids": 4,
+          "ref_frames": 245,
+          "mean_ms_per_frame": 147.0
+        }
+      },
+      "totals": {
+        "coverage_pct_mean": 93.79,
+        "track_ids_total": 7,
+        "matched_id_switches_total": 7,
+        "matched_frames_total": 873,
+        "segments_total": 11,
+        "mean_ms_per_frame": 143.0
+      }
+    },
+    "new_track_0.25": {
+      "conf": 0.1,
+      "config_changes": [
+        "new_track_thresh: 0.4 -> new_track_thresh: 0.25"
+      ],
+      "per_video": {
+        "drone_short_1": {
+          "total_frames": 320,
+          "frames_with_detection": 311,
+          "coverage_pct": 97.19,
+          "detections": 311,
+          "track_ids": 2,
+          "identity_transitions_single_target": 4,
+          "segments": 7,
+          "segments_per_id": 3.5,
+          "track_length_mean": 155.5,
+          "track_length_median": 155.5,
+          "track_length_max": 308,
+          "mean_conf": 0.6013,
+          "matched_frames": 311,
+          "matched_id_switches": 4,
+          "matched_track_ids": 2,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 136.4
+        },
+        "drone_short_2": {
+          "total_frames": 314,
+          "frames_with_detection": 314,
+          "coverage_pct": 100.0,
+          "detections": 314,
+          "track_ids": 1,
+          "identity_transitions_single_target": 0,
+          "segments": 1,
+          "segments_per_id": 1.0,
+          "track_length_mean": 314,
+          "track_length_median": 314,
+          "track_length_max": 314,
+          "mean_conf": 0.6114,
+          "matched_frames": 314,
+          "matched_id_switches": 0,
+          "matched_track_ids": 1,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 148.2
+        },
+        "drone_short_3": {
+          "total_frames": 300,
+          "frames_with_detection": 234,
+          "coverage_pct": 78.0,
+          "detections": 234,
+          "track_ids": 4,
+          "identity_transitions_single_target": 3,
+          "segments": 6,
+          "segments_per_id": 1.5,
+          "track_length_mean": 58.5,
+          "track_length_median": 24.0,
+          "track_length_max": 185,
+          "mean_conf": 0.5502,
+          "matched_frames": 234,
+          "matched_id_switches": 3,
+          "matched_track_ids": 4,
+          "ref_frames": 245,
+          "mean_ms_per_frame": 145.0
+        }
+      },
+      "totals": {
+        "coverage_pct_mean": 91.73,
+        "track_ids_total": 7,
+        "matched_id_switches_total": 7,
+        "matched_frames_total": 859,
+        "segments_total": 14,
+        "mean_ms_per_frame": 143.1
+      }
+    },
+    "match_0.7": {
+      "conf": 0.1,
+      "config_changes": [
+        "match_thresh: 0.8 -> match_thresh: 0.7"
+      ],
+      "per_video": {
+        "drone_short_1": {
+          "total_frames": 320,
+          "frames_with_detection": 310,
+          "coverage_pct": 96.88,
+          "detections": 310,
+          "track_ids": 4,
+          "identity_transitions_single_target": 16,
+          "segments": 22,
+          "segments_per_id": 5.5,
+          "track_length_mean": 77.5,
+          "track_length_median": 20.5,
+          "track_length_max": 268,
+          "mean_conf": 0.5999,
+          "matched_frames": 310,
+          "matched_id_switches": 16,
+          "matched_track_ids": 4,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 136.1
+        },
+        "drone_short_2": {
+          "total_frames": 314,
+          "frames_with_detection": 314,
+          "coverage_pct": 100.0,
+          "detections": 314,
+          "track_ids": 1,
+          "identity_transitions_single_target": 0,
+          "segments": 1,
+          "segments_per_id": 1.0,
+          "track_length_mean": 314,
+          "track_length_median": 314,
+          "track_length_max": 314,
+          "mean_conf": 0.6114,
+          "matched_frames": 314,
+          "matched_id_switches": 0,
+          "matched_track_ids": 1,
+          "ref_frames": 314,
+          "mean_ms_per_frame": 136.4
+        },
+        "drone_short_3": {
+          "total_frames": 300,
+          "frames_with_detection": 234,
+          "coverage_pct": 78.0,
+          "detections": 234,
+          "track_ids": 8,
+          "identity_transitions_single_target": 8,
+          "segments": 13,
+          "segments_per_id": 1.625,
+          "track_length_mean": 29.25,
+          "track_length_median": 12.5,
+          "track_length_max": 145,
+          "mean_conf": 0.5458,
+          "matched_frames": 234,
+          "matched_id_switches": 8,
+          "matched_track_ids": 8,
+          "ref_frames": 245,
+          "mean_ms_per_frame": 138.0
+        }
+      },
+      "totals": {
+        "coverage_pct_mean": 91.63,
+        "track_ids_total": 13,
+        "matched_id_switches_total": 24,
+        "matched_frames_total": 858,
+        "segments_total": 36,
+        "mean_ms_per_frame": 136.8
+      }
+    }
+  },
+  "latency": {
+    "video": "drone_short_1",
+    "frames": 320,
+    "hardware": "CPU only, this VM (4 cores, no GPU)",
+    "detect_track_decode_ms": {
+      "mean": 135.54,
+      "p50": 133.27,
+      "p95": 191.33,
+      "n": 320
+    },
+    "camera_motion_ms": {
+      "mean": 2.8,
+      "p50": 1.74,
+      "p95": 2.42,
+      "n": 320
+    },
+    "hud_render_scale2_ms": {
+      "mean": 35.49,
+      "p50": 23.74,
+      "p95": 76.75,
+      "n": 320
+    },
+    "total_ms": {
+      "mean": 173.84,
+      "p50": 176.77,
+      "p95": 255.91,
+      "n": 320
+    },
+    "effective_fps_mean": 5.75,
+    "note": "detect time includes video decode (streaming iterator); camera_motion_ms includes MultiTargetTracker.update (per-track Kalman warp/predict/update + primary selection); render at default --scale 2.0; excludes ffmpeg re-encode and disk writes"
+  }
+}

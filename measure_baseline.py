@@ -218,18 +218,23 @@ def _pct(times_ms):
 
 
 def latency(stem="drone_short_1"):
-    """Per-stage timing on one short clip, this CPU only."""
-    from collections import deque
+    """Per-stage timing on one short clip, this CPU only.
 
-    from predict_motion import CameraMotion, KalmanCV
-    from track_hud import Renderer, pick_target
+    Uses the real Stage 2 pipeline: model.track -> CameraMotion ->
+    MultiTargetTracker.update -> Renderer.draw(hud_state). The middle
+    bucket therefore includes per-track Kalman warp/predict/update.
+    """
+    from predict_motion import CameraMotion
+    from track_hud import Renderer
+    from tracking_state import MultiTargetTracker, detections_from_boxes
 
     path = HERE / "videos" / f"{stem}.mp4"
     meta = video_meta(path)
     model = _load_model()
     results = model.track(source=str(path), conf=0.1, tracker=str(DEFAULT_TRACKER),
                           persist=True, stream=True, verbose=False, device="cpu")
-    cam, kf, trail = CameraMotion(), None, deque(maxlen=45)
+    cam = CameraMotion()
+    tracker = MultiTargetTracker(fps=meta["fps"])
     renderer = None
     t_detect, t_cam, t_render = [], [], []
     it = iter(results)
@@ -249,28 +254,10 @@ def latency(stem="drone_short_1"):
                                 path.name, lead=1.0)
         t0 = time.perf_counter()
         A = cam(img)
+        tracker.update(frame, detections_from_boxes(r.boxes), A, w, h, 60.0)
         t_cam.append(1000 * (time.perf_counter() - t0))
-        hit = pick_target(r.boxes, None)
-        st = {"frame": frame, "hit": bool(hit), "id": None, "conf": None, "box": None,
-              "t": None, "search": None, "forecast": None, "trail": list(trail),
-              "readout": None}
-        if hit:
-            tid, conf, box = hit
-            t = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
-            if kf is None:
-                kf = KalmanCV(q=1.0, r=2.0)
-                kf.init(np.array(t, float))
-            else:
-                kf.warp(A)
-                kf.predict()
-                kf.update(np.array(t, float))
-            trail.append(t)
-            st.update(id=tid, conf=conf, box=box, t=t, trail=list(trail),
-                      readout={"pan": 0.0, "tilt": 0.0, "err": 0.0, "conf": conf})
-            if kf.updates >= 5:
-                st["forecast"] = kf.forecast(30)
         t0 = time.perf_counter()
-        renderer.draw(img, st)
+        renderer.draw(img, tracker.hud_state(frame, 1.0))
         t_render.append(1000 * (time.perf_counter() - t0))
         frame += 1
     total = [a + b + c for a, b, c in zip(t_detect, t_cam, t_render)]
@@ -281,9 +268,147 @@ def latency(stem="drone_short_1"):
         "hud_render_scale2_ms": _pct(t_render),
         "total_ms": _pct(total),
         "effective_fps_mean": round(1000.0 / statistics.mean(total), 2),
-        "note": "detect time includes video decode (streaming iterator); render at "
+        "note": "detect time includes video decode (streaming iterator); "
+                "camera_motion_ms includes MultiTargetTracker.update (per-track "
+                "Kalman warp/predict/update + primary selection); render at "
                 "default --scale 2.0; excludes ffmpeg re-encode and disk writes",
     }
+
+
+def render_report(out):
+    """Markdown baseline report from the metrics dict (same numbers as JSON)."""
+    m = out["machine"]
+    lines = [
+        "# CVrobot baseline measurements (Stage 1)",
+        "",
+        f"Generated: {out['generated']} by `measure_baseline.py` (one command "
+        "reproduces every number; raw values in `baseline_metrics.json`).",
+        "",
+        f"- Model: `{out['model']}`",
+        f"- Machine: {m['platform']}, Python {m['python']}, {m['cpu_cores']} cores, "
+        f"{m['gpu']}" + (f", torch {m['torch']}, ultralytics {m['ultralytics']}"
+                         if "torch" in m else ""),
+        "",
+        f"> **Ground-truth warning.** {out['ground_truth_warning']}",
+        "",
+        "## Existing results (pointing CSVs, pseudo-GT)",
+        "",
+        "| video | frames | coverage | track IDs | identity transitions | segments | mean conf |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for stem, v in out["existing_results"]["pointing_csvs"].items():
+        lines.append(
+            f"| {stem}.mp4 | {v['total_frames']} | {v['coverage_pct']}% | "
+            f"{v['track_ids']} | {v['identity_transitions_single_target']} | "
+            f"{v['segments']} | {v['mean_conf']} |")
+    lines += [
+        "",
+        "Pooled forecast error (weighted mean of per-video means, px; medians "
+        "cannot be pooled from the summary CSV):",
+        "",
+        "| method | cam comp | horizon | n | mean px |",
+        "|---|---|---|---|---|",
+    ]
+    for key, v in out["existing_results"]["prediction_eval_pooled"].items():
+        method, comp, horizon = key.split("|")
+        lines.append(f"| {method} | {comp.split('=')[1]} | {horizon[2:]} | "
+                     f"{v['n']} | {v['mean_px_weighted']} |")
+    cal = out["ellipse_calibration"]
+    lines += [
+        "",
+        "## Forecast ellipse calibration",
+        "",
+        f"Current sigma {cal['sigma_current']}; tuned on {cal['tune_videos']}, "
+        f"held-out eval on {cal['eval_videos']}. Pseudo-GT with hindsight "
+        "camera motion, so coverage is an upper bound on live coverage.",
+        "",
+        "| horizon | coverage (tune) | coverage (held-out) | sigma90 tuned | "
+        "its held-out coverage | sigma90 oracle |",
+        "|---|---|---|---|---|---|",
+    ]
+    for h, v in cal["horizons"].items():
+        lines.append(
+            f"| {h}s | {v['coverage_current_tune']:.1%} (n={v['tune_n']}) | "
+            f"{v['coverage_current_eval']:.1%} (n={v['eval_n']}) | "
+            f"{v['sigma90_tuned']} | {v['coverage_tuned_on_eval']:.1%} | "
+            f"{v['sigma90_eval_oracle']} |")
+    if "false_positives" in out:
+        lines += [
+            "",
+            "## False positives per minute (no-drone videos, CPU)",
+            "",
+            "Assumption: these videos contain no drone (sample frames inspected: "
+            "a person/bicycle/car in a car park, and road traffic), so every "
+            "detection is a false positive. One pass at conf=0.05; rates at "
+            "higher thresholds derived from recorded confidences.",
+            "",
+            "| video | duration | FP/min @0.1 | FP/min @0.25 | FP/min @0.4 | "
+            "max conf | ms/frame |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for stem, v in out["false_positives"].items():
+            fp = v["fp_per_minute"]
+            lines.append(
+                f"| {stem}.mp4 | {v['video']['duration_s']}s "
+                f"({v['frames_processed']} frames) | {fp['0.1']} | {fp['0.25']} | "
+                f"{fp['0.4']} | {v['max_conf']} | {v['mean_ms_per_frame']} |")
+    if "sweep_short_videos" in out:
+        lines += [
+            "",
+            "## Tracker A/B + threshold sweep (short videos only, CPU)",
+            "",
+            "drone_short_1/2/3 only (934 frames per variant); no sweep on the "
+            "7,201-frame video (CPU budget). Identity switches are matched "
+            "against the existing pointing CSV as pseudo-reference. Coverage is "
+            "frames with >=1 detection (all targets, not just primary).",
+            "",
+            "| variant | conf | changes | mean coverage | track IDs (total) | "
+            "matched ID switches | segments | ms/frame |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        for name, v in out["sweep_short_videos"].items():
+            t = v["totals"]
+            lines.append(
+                f"| {name} | {v['conf']} | {'; '.join(v['config_changes'])} | "
+                f"{t['coverage_pct_mean']}% | {t['track_ids_total']} | "
+                f"{t['matched_id_switches_total']} | {t['segments_total']} | "
+                f"{t['mean_ms_per_frame']} |")
+        lines += ["", "Per-video detail is in `baseline_metrics.json`; raw "
+                  "per-run track CSVs in `results/stage1_eval/` (gitignored)."]
+    if "latency" in out:
+        lat = out["latency"]
+        lines += [
+            "",
+            "## Per-stage latency (CPU, this machine only)",
+            "",
+            f"{lat['video']}.mp4, {lat['frames']} frames, {lat['hardware']}. "
+            f"{lat['note']}.",
+            "",
+            "| stage | mean ms | p50 ms | p95 ms |",
+            "|---|---|---|---|",
+        ]
+        for label, key in [("decode+detect+track", "detect_track_decode_ms"),
+                           ("camera motion + tracker update", "camera_motion_ms"),
+                           ("HUD render (scale 2.0)", "hud_render_scale2_ms"),
+                           ("total", "total_ms")]:
+            v = lat[key]
+            lines.append(f"| {label} | {v['mean']} | {v['p50']} | {v['p95']} |")
+        lines += ["", f"Effective rate at mean total: {lat['effective_fps_mean']} fps "
+                  "(CPU; not a Jetson/GPU figure)."]
+    lines += [
+        "",
+        "## Limitations",
+        "",
+        "- No human-annotated ground truth: IDF1/HOTA tooling exists "
+        "(`evaluate_tracking.py`) but cannot be claimed on these videos yet.",
+        "- Few videos, one camera style; forecast coverage uses hindsight "
+        "camera motion (upper bound).",
+        "- CPU numbers from one VM; Jetson/GPU latency will differ.",
+        "- No-drone assumption for FP/min rests on sample-frame inspection, "
+        "not frame-by-frame annotation.",
+        "",
+    ]
+    return "\n".join(lines)
 
 
 def main(argv=None):
@@ -294,6 +419,7 @@ def main(argv=None):
     parser.add_argument("--benchmark-frames", type=int,
                         help="time tracking on this many frames of drone_short_1 and exit")
     parser.add_argument("--out-json", default=str(RESULTS / "baseline_metrics.json"))
+    parser.add_argument("--out-md", default=str(RESULTS / "baseline_report.md"))
     args = parser.parse_args(argv)
 
     if args.benchmark_frames:
@@ -329,6 +455,8 @@ def main(argv=None):
         print("latency done")
     Path(args.out_json).write_text(json.dumps(out, indent=2) + "\n")
     print(f"wrote {args.out_json}")
+    Path(args.out_md).write_text(render_report(out))
+    print(f"wrote {args.out_md}")
     return out
 
 

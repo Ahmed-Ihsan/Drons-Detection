@@ -22,3 +22,8 @@ runs/drone/*/weights/last.pt
 
 # Generated tracker config (track_buffer from seconds at video FPS)
 results/.tracker_*.yaml
+
+# Stage 1 evaluation scratch (regenerable via measure_baseline.py)
+results/stage1_eval/
+# Multi-target HUD output (regenerable via track_hud.py)
+results/*_hud_tracks.csv
