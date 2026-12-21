@@ -1,9 +1,20 @@
-"""Track a drone and render an instrument-style tracking display.
+"""Track drones and render an instrument-style tracking display.
 
-Overlay: boresight with 5/10 degree rings, target reticle, pointing vector, measured trail (amber),
-constant-velocity Kalman forecast (white, camera-motion compensated) ending in an uncertainty
-region (~90% on tuning videos, ~84% held out at 1 s; see calibrate_forecast.py), and a readout
-strip with pan/tilt error. Rendered at --scale x the source resolution.
+Multi-target (Stage 2): every track ID gets its own Kalman filter, trail
+and readout (tracking_state.py). All active targets are drawn; the
+primary target gets the amber reticle, pointing vector and the
+constant-velocity Kalman forecast (white, camera-motion compensated)
+ending in an uncertainty region (~90% on tuning videos, ~84% held out at
+1 s; see calibrate_forecast.py), while secondary targets get a muted
+reticle with an ID/confidence tag and no forecast. The primary is chosen
+with hysteresis so one high-confidence false detection cannot steal it
+(see tracking_state.py for the policy and parameters).
+
+Overlay: boresight with 5/10 degree rings, target reticles, measured
+trails, forecast, and a readout strip with the primary's pan/tilt error.
+Rendered at --scale x the source resolution. Outputs: the HUD video, the
+primary-target *_hud_pointing.csv (original format, one row per frame),
+and *_hud_tracks.csv with every target seen per frame.
 """
 
 import argparse
@@ -18,9 +29,10 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from common import (DEFAULT_MODEL, DEFAULT_SOURCE, DEFAULT_TRACKER, PROJECT_ROOT,
-                    forecast_label, pointing_angles, require_ffmpeg, require_file,
+                    adjusted_tracker_config, forecast_label, require_ffmpeg, require_file,
                     resolve_path, validate_non_negative, validate_positive, validate_range)
-from predict_motion import CameraMotion, KalmanCV
+from predict_motion import CameraMotion
+from tracking_state import MultiTargetTracker, detections_from_boxes
 
 HERE = PROJECT_ROOT
 FONT_REGULAR = HERE / "fonts" / "B612-Regular.ttf"
@@ -105,6 +117,43 @@ class Renderer:
     def u(self, v):
         return int(round(v * self.S))
 
+    def _draw_target(self, L, texts, target, th1, th2):
+        """Reticle + tag for one visible target.
+
+        Primary: amber, with pointing vector from the boresight. Secondary:
+        muted slate, tag only — colour carries meaning, and only the
+        primary is the pointing reference.
+        """
+        primary = target["is_primary"]
+        colour, colour_rgb = (AMBER, AMBER_RGB) if primary else (SLATE, SLATE_RGB)
+        x1, y1, x2, y2 = target["box"]
+        t = target["t"]
+        half = max(14, (x2 - x1) / 2 + 6), max(14, (y2 - y1) / 2 + 6)
+        bx1, by1, bx2, by2 = t[0] - half[0], t[1] - half[1], t[0] + half[0], t[1] + half[1]
+        arm = min(half) * 0.55
+        if primary:
+            # Pointing vector from the boresight gap to the reticle edge.
+            c = (self.w / 2, self.h / 2)
+            d = math.dist(c, t)
+            if d > min(half) + 16:
+                ux, uy = (t[0] - c[0]) / d, (t[1] - c[1]) / d
+                end = d - min(half)
+                L.line(self.P((c[0] + ux * 17, c[1] + uy * 17)), self.P((c[0] + ux * end, c[1] + uy * end)), ICE, 0.5, th1)
+        for cx, cy, sx, sy in ((bx1, by1, 1, 1), (bx2, by1, -1, 1), (bx1, by2, 1, -1), (bx2, by2, -1, -1)):
+            for q in ((cx + sx * arm, cy), (cx, cy + sy * arm)):
+                L.line(self.P((cx, cy)), self.P(q), INK, 0.35, th2 + self.u(1.2))  # contrast underlay
+        for cx, cy, sx, sy in ((bx1, by1, 1, 1), (bx2, by1, -1, 1), (bx1, by2, 1, -1), (bx2, by2, -1, -1)):
+            for q in ((cx + sx * arm, cy), (cx, cy + sy * arm)):
+                L.line(self.P((cx, cy)), self.P(q), colour, 1.0 if primary else 0.8, th2)
+        L.circle(self.P(t), self.R(1.3), colour, 1.0, -1)
+
+        # Compact tag: identity and confidence only; angles live in the readout strip.
+        tag_x = bx2 + 5 if bx2 + 60 < self.w else bx1 - 5 - 50
+        tag_y = by1
+        L.rect(self.u(tag_x), self.u(tag_y), self.u(tag_x + 46), self.u(tag_y + 24), INK, 0.6)
+        texts.append(((self.u(tag_x + 4), self.u(tag_y + 3)), f"ID {target['id']}", self.f_tag, colour_rgb, "la"))
+        texts.append(((self.u(tag_x + 4), self.u(tag_y + 13.5)), f"{target['conf']:.2f}", self.f_small, MIST_RGB, "la"))
+
     def draw(self, src, st):
         S = self.S
         img = cv2.resize(src, (self.W, self.H), interpolation=cv2.INTER_CUBIC) if S != 1 else src.copy()
@@ -134,11 +183,15 @@ class Renderer:
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             L.line(self.P((c[0] + dx * 5, c[1] + dy * 5)), self.P((c[0] + dx * 15, c[1] + dy * 15)), ICE, 0.95, th2)
 
-        # Measured trail, fading with age.
-        pts = st["trail"]
-        for i in range(1, len(pts)):
-            a = i / len(pts)
-            L.line(self.P(pts[i - 1]), self.P(pts[i]), AMBER, 0.15 + 0.75 * a, max(1, self.u(0.5 + a)))
+        # Measured trails, fading with age. Primary amber, secondaries slate.
+        for target in st["targets"]:
+            pts = target["trail"]
+            colour = AMBER if target["is_primary"] else SLATE
+            base_alpha = 0.15 if target["is_primary"] else 0.08
+            for i in range(1, len(pts)):
+                a = i / len(pts)
+                L.line(self.P(pts[i - 1]), self.P(pts[i]), colour,
+                       base_alpha + 0.75 * a, max(1, self.u(0.5 + a)))
 
         # Forecast.
         if st["forecast"] is not None:
@@ -149,33 +202,12 @@ class Renderer:
             for k in range(24):
                 L.ellipse(self.P((x, y)), axes, angle, ICE, 0.6, th1, k * 15, k * 15 + 8)
 
-        if st["hit"]:
-            x1, y1, x2, y2 = st["box"]
-            t = st["t"]
-            half = max(14, (x2 - x1) / 2 + 6), max(14, (y2 - y1) / 2 + 6)
-            bx1, by1, bx2, by2 = t[0] - half[0], t[1] - half[1], t[0] + half[0], t[1] + half[1]
-            arm = min(half) * 0.55
-            # Pointing vector from the boresight gap to the reticle edge.
-            d = math.dist(c, t)
-            if d > min(half) + 16:
-                ux, uy = (t[0] - c[0]) / d, (t[1] - c[1]) / d
-                end = d - min(half)
-                L.line(self.P((c[0] + ux * 17, c[1] + uy * 17)), self.P((c[0] + ux * end, c[1] + uy * end)), ICE, 0.5, th1)
-            for cx, cy, sx, sy in ((bx1, by1, 1, 1), (bx2, by1, -1, 1), (bx1, by2, 1, -1), (bx2, by2, -1, -1)):
-                for q in ((cx + sx * arm, cy), (cx, cy + sy * arm)):
-                    L.line(self.P((cx, cy)), self.P(q), INK, 0.35, th2 + self.u(1.2))  # contrast underlay
-            for cx, cy, sx, sy in ((bx1, by1, 1, 1), (bx2, by1, -1, 1), (bx1, by2, 1, -1), (bx2, by2, -1, -1)):
-                for q in ((cx + sx * arm, cy), (cx, cy + sy * arm)):
-                    L.line(self.P((cx, cy)), self.P(q), AMBER, 1.0, th2)
-            L.circle(self.P(t), self.R(1.3), AMBER, 1.0, -1)
-
-            # Compact tag: identity and confidence only; angles live in the readout strip.
-            tag_x = bx2 + 5 if bx2 + 60 < self.w else bx1 - 5 - 50
-            tag_y = by1
-            L.rect(self.u(tag_x), self.u(tag_y), self.u(tag_x + 46), self.u(tag_y + 24), INK, 0.6)
-            texts.append(((self.u(tag_x + 4), self.u(tag_y + 3)), f"ID {st['id']}", self.f_tag, AMBER_RGB, "la"))
-            texts.append(((self.u(tag_x + 4), self.u(tag_y + 13.5)), f"{st['readout']['conf']:.2f}", self.f_small, MIST_RGB, "la"))
-        elif st["search"] is not None:
+        # Reticles for every visible target, secondaries first (hud_state
+        # sorts them that way) so the primary ends up on top.
+        for target in st["targets"]:
+            if target["hit"]:
+                self._draw_target(L, texts, target, th1, th2)
+        if st["search"] is not None:
             s = st["search"]
             for k in range(12):
                 L.ellipse(self.P(s), (self.R(16), self.R(16)), 0, SLATE, 0.9, th2, k * 30, k * 30 + 16)
@@ -196,6 +228,9 @@ class Renderer:
             status, scol = "Searching", SLATE_RGB
         else:
             status, scol = "No target", SLATE_RGB
+        n_targets = sum(1 for t in st["targets"] if t["hit"])
+        if n_targets > 1:
+            status = f"{status} · {n_targets} targets"
         dot = (self.u(14), y0 + self.strip_h // 2)
         cv2.circle(L.col, dot, self.u(3.2), bgr(scol), -1)
         cv2.circle(L.a, dot, self.u(3.2), 255, -1, cv2.LINE_AA)
@@ -229,7 +264,11 @@ class Renderer:
 
 
 def pick_target(boxes, prev_id):
-    """Keep following the same track ID; otherwise take the most confident detection."""
+    """Legacy single-target choice, kept for compatibility/tests.
+
+    Stage 2 superseded this with tracking_state.MultiTargetTracker
+    (per-ID state + primary hysteresis); run() no longer uses it.
+    """
     if len(boxes) == 0:
         return None
     ids = boxes.id.int().tolist() if boxes.id is not None else [-1] * len(boxes)
@@ -239,13 +278,23 @@ def pick_target(boxes, prev_id):
     return ids[i], confs[i], xyxy[i]
 
 
-def run(results, args, fps, raw_path, rows):
-    """Render every frame to raw_path and fill rows. Returns True if the viewer quit early."""
+def run(results, args, fps, raw_path, rows, track_rows=None):
+    """Render every frame to raw_path and fill rows. Returns True if the viewer quit early.
+
+    ``rows`` gets one primary-target pointing row per frame (original
+    format); ``track_rows``, if given, gets one row per target seen.
+    The MultiTargetTracker is attached as ``run.tracker`` for the summary.
+    """
     writer = renderer = None
-    trail = deque(maxlen=args.trail)
-    target_id, last_seen, lost_for = None, None, 0
-    cam, kf = CameraMotion(), None
-    readout = None  # smoothed numbers for the strip, so digits don't flicker every frame
+    cam = CameraMotion()
+    tracker = MultiTargetTracker(
+        fps=fps, q=args.q, trail_s=args.trail_s,
+        lost_timeout_s=args.lost_timeout_s,
+        primary_grace_s=args.primary_grace_s,
+        challenger_margin=args.challenger_margin,
+        challenger_sustain_s=args.challenger_sustain_s,
+        primary_id=args.primary_id)
+    run.tracker = tracker
 
     try:
         for frame, r in enumerate(results):
@@ -260,57 +309,17 @@ def run(results, args, fps, raw_path, rows):
                     raise RuntimeError(f"could not open video writer for {raw_path} "
                                        f"({renderer.W}x{renderer.H} @ {fps} fps)")
 
-            # Keep the filter and the trail in the current frame's coordinates as the camera moves.
+            # Camera motion first: every track's filter and trail is warped
+            # into the current frame's coordinates inside tracker.update().
             A = cam(r.orig_img)
-            if kf is not None:
-                kf.warp(A)
-                kf.predict()
-            if trail:
-                moved = cv2.transform(np.array([trail], dtype=np.float32), A)[0]
-                trail = deque((tuple(p) for p in moved.tolist()), maxlen=args.trail)
+            visible_ids, _relinked = tracker.update(
+                frame, detections_from_boxes(r.boxes), A, w, h, args.hfov)
 
-            hit = pick_target(r.boxes, target_id)
-            st = {"frame": frame, "hit": bool(hit), "id": None, "conf": None, "box": None, "t": None,
-                  "search": None, "forecast": None, "trail": None, "readout": None}
+            rows.append(tracker.pointing_row(frame))
+            if track_rows is not None:
+                track_rows.extend(tracker.all_tracks_rows(frame, visible_ids))
 
-            if hit:
-                new_id, conf, box = hit
-                t = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
-                # A new identity or an implausible jump starts a fresh trail instead of drawing a
-                # straight line across the frame between two unrelated detections.
-                if new_id != target_id or (trail and math.dist(trail[-1], t) > 0.15 * w) or kf is None:
-                    trail.clear()
-                    kf = KalmanCV(q=args.q, r=2.0)
-                    kf.init(np.array(t, float))
-                    readout = None
-                else:
-                    kf.update(np.array(t, float))
-                target_id = new_id
-                trail.append(t)
-                last_seen, lost_for = t, 0
-
-                pan, tilt, err = pointing_angles(t, w, h, args.hfov)
-                now = {"pan": pan, "tilt": tilt, "err": err, "conf": conf}
-                readout = now if readout is None else {k: readout[k] + 0.35 * (now[k] - readout[k]) for k in now}
-                st.update(id=target_id, conf=conf, box=box, t=t, readout=readout)
-                rows.append([frame, target_id, f"{conf:.3f}", round(t[0]), round(t[1]), f"{pan:.3f}", f"{tilt:.3f}"])
-            else:
-                lost_for += 1
-                if lost_for > fps:  # coasting longer than 1 s is guesswork
-                    kf = None
-                if kf is not None:  # search where the drone should be now, not where it was
-                    last_seen = tuple(kf.x[:2])
-                if last_seen and lost_for < fps * 2:
-                    st["search"] = last_seen
-                if lost_for > args.trail:
-                    trail.clear()
-                rows.append([frame, "", "", "", "", "", ""])
-
-            if args.lead > 0 and kf is not None and kf.updates >= 5:
-                st["forecast"] = kf.forecast(max(3, round(args.lead * fps)))
-            st["trail"] = list(trail)
-
-            img = renderer.draw(r.orig_img, st)
+            img = renderer.draw(r.orig_img, tracker.hud_state(frame, args.lead))
             writer.write(img)
             if args.show:
                 cv2.imshow("drone tracking", img)
@@ -332,8 +341,24 @@ def build_parser():
     parser.add_argument("--tracker", default=None,
                         help=f"tracker config YAML (default: {DEFAULT_TRACKER.relative_to(HERE)})")
     parser.add_argument("--hfov", type=float, default=60.0, help="camera horizontal field of view, degrees (5-180)")
-    parser.add_argument("--trail", type=int, default=45, help="trail length in frames")
+    parser.add_argument("--trail-s", type=float, default=1.5,
+                        help="measured-trail length in seconds (converted with the video FPS)")
+    parser.add_argument("--trail", type=int, default=None,
+                        help="deprecated: trail length in frames; overrides --trail-s using the video FPS")
     parser.add_argument("--lead", type=float, default=1.0, help="forecast horizon drawn, seconds (0 = off)")
+    parser.add_argument("--lost-timeout-s", type=float, default=5.0,
+                        help="seconds a lost track's state is kept for re-linking before it expires")
+    parser.add_argument("--primary-grace-s", type=float, default=1.0,
+                        help="seconds the primary may be lost before another visible target takes over")
+    parser.add_argument("--challenger-margin", type=float, default=0.15,
+                        help="confidence advantage a challenger needs over the primary to take over")
+    parser.add_argument("--challenger-sustain-s", type=float, default=0.5,
+                        help="seconds that advantage must be sustained before the primary switches")
+    parser.add_argument("--primary-id", type=int, default=None,
+                        help="pin this track ID as primary whenever it is alive (manual override)")
+    parser.add_argument("--tracker-buffer-s", type=float, default=5.0,
+                        help="tracker lost-track buffer in seconds; written into a generated "
+                             "tracker config as frames at the video FPS")
     parser.add_argument("--q", type=float, default=1.0, help="Kalman process noise (tuned by predict_motion.py)")
     parser.add_argument("--scale", type=float, default=2.0, help="output resolution multiplier")
     parser.add_argument("--show", action="store_true", help="display frames live (q to quit)")
@@ -348,7 +373,14 @@ def parse_args(argv=None):
         validate_range("--conf", args.conf, 0.0, 1.0)
         validate_range("--hfov", args.hfov, 5.0, 180.0)
         validate_non_negative("--lead", args.lead)
-        validate_non_negative("--trail", args.trail)
+        validate_non_negative("--trail-s", args.trail_s)
+        if args.trail is not None:
+            validate_non_negative("--trail", args.trail)
+        validate_positive("--lost-timeout-s", args.lost_timeout_s)
+        validate_non_negative("--primary-grace-s", args.primary_grace_s)
+        validate_range("--challenger-margin", args.challenger_margin, 0.0, 1.0)
+        validate_non_negative("--challenger-sustain-s", args.challenger_sustain_s)
+        validate_positive("--tracker-buffer-s", args.tracker_buffer_s)
         validate_positive("--q", args.q)
         validate_positive("--scale", args.scale)
         args.model = require_file(resolve_path(args.model, DEFAULT_MODEL), "model file")
@@ -372,6 +404,8 @@ def main(argv=None):
     cap.release()
     if not fps or fps <= 0:
         fps = 30
+    if args.trail is not None:  # deprecated frames option -> seconds at this FPS
+        args.trail_s = args.trail / fps
 
     out_dir = HERE / "results"
     out_dir.mkdir(exist_ok=True)
@@ -379,16 +413,20 @@ def main(argv=None):
     raw_path = out_dir / f"{stem}_hud_raw.mp4"
     out_path = out_dir / f"{stem}_hud.mp4"
     csv_path = out_dir / f"{stem}_hud_pointing.csv"
+    tracks_csv_path = out_dir / f"{stem}_hud_tracks.csv"
+    # Tracker buffer is expressed in seconds; generate the frame value for
+    # this video's FPS instead of assuming 30 fps in the shipped YAML.
+    tracker_cfg = adjusted_tracker_config(args.tracker, fps, args.tracker_buffer_s, out_dir)
 
     from ultralytics import YOLO  # heavy import, after validation
 
     model = YOLO(str(args.model))
-    results = model.track(source=str(args.source), conf=args.conf, tracker=str(args.tracker),
+    results = model.track(source=str(args.source), conf=args.conf, tracker=str(tracker_cfg),
                           persist=True, stream=True, verbose=False)
 
-    rows = []
+    rows, track_rows = [], []
     try:
-        stopped_early = run(results, args, fps, raw_path, rows)
+        stopped_early = run(results, args, fps, raw_path, rows, track_rows)
     except KeyboardInterrupt:
         stopped_early = True
     finally:
@@ -404,6 +442,10 @@ def main(argv=None):
         cw = csv.writer(f)
         cw.writerow(["frame", "track_id", "conf", "cx", "cy", "pan_deg", "tilt_deg"])
         cw.writerows(rows)
+    with open(tracks_csv_path, "w", newline="") as f:
+        cw = csv.writer(f)
+        cw.writerow(["frame", "track_id", "is_primary", "conf", "cx", "cy", "pan_deg", "tilt_deg"])
+        cw.writerows(track_rows)
 
     # Re-encode to H.264 so the video plays in browsers and most players.
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw_path), "-c:v", "libx264",
@@ -411,8 +453,10 @@ def main(argv=None):
                     str(out_path)], check=True)
     raw_path.unlink()
     tracked = sum(1 for row in rows if row[1] != "")
-    print(f"{len(rows)} frames, target tracked in {tracked} ({100 * tracked / max(len(rows), 1):.1f}%)")
-    print(f"saved {out_path} and {csv_path}")
+    n_ids = len({row[1] for row in track_rows})
+    print(f"{len(rows)} frames, primary tracked in {tracked} ({100 * tracked / max(len(rows), 1):.1f}%), "
+          f"{n_ids} track IDs, {run.tracker.relinks} re-links")
+    print(f"saved {out_path}, {csv_path} and {tracks_csv_path}")
 
 
 if __name__ == "__main__":

@@ -81,7 +81,7 @@ python track_hud.py --source my_clip.mp4 --hfov 22.2 --lead 0.5 --show
 
 | Script | What it does | Writes |
 |---|---|---|
-| [`track_hud.py`](track_hud.py) | Detects, tracks and forecasts, then draws the tracking display | `results/<name>_hud.mp4`, `_hud_pointing.csv` |
+| [`track_hud.py`](track_hud.py) | Detects, tracks **all** targets and forecasts the primary, then draws the tracking display | `results/<name>_hud.mp4`, `_hud_pointing.csv`, `_hud_tracks.csv` |
 | [`track_drone.py`](track_drone.py) | Plain detection and tracking with standard boxes | `runs/track/drone/`, `<name>_tracks.csv` |
 | [`predict_motion.py`](predict_motion.py) | Tunes the forecast on two clips and scores it on two others | `results/prediction_eval.csv` |
 | [`train_drone.py`](train_drone.py) | Retrains YOLO26s on the drone dataset; `--resume` continues a run | `runs/drone/<name>/` |
@@ -94,13 +94,43 @@ Useful options for `track_hud.py`:
 |---|---|---|
 | `--hfov` | `60` | Camera horizontal field of view in degrees, used to turn pixels into angles |
 | `--lead` | `1.0` | How far ahead the forecast is drawn, in seconds. `0` turns it off |
-| `--trail` | `45` | Length of the measured trail, in frames |
+| `--trail-s` | `1.5` | Length of the measured trail, in seconds (converted with the video FPS; `--trail` frames still works) |
 | `--q` | `1.0` | Kalman process noise, as tuned by `predict_motion.py` |
 | `--tracker` | `configs/botsort_drone.yaml` | Tracker settings. `configs/bytetrack_drone.yaml` is the alternative |
 | `--scale` | `2.0` | Output resolution as a multiple of the source |
 | `--show` | off | Show frames live while rendering. Press `q` to stop |
+| `--primary-id` | off | Pin this track ID as the primary target whenever it is alive |
+| `--lost-timeout-s` | `5.0` | Seconds a lost track's state is kept for re-linking |
+| `--tracker-buffer-s` | `5.0` | Tracker lost-track buffer in seconds, written into a generated config as frames at the video FPS |
 
-The pointing CSV has one row per frame: `frame, track_id, conf, cx, cy, pan_deg, tilt_deg`.
+### Multiple targets and the primary
+
+Every track ID keeps its own Kalman filter, trail and readout
+(`tracking_state.py`), and all active targets are drawn: the **primary**
+in amber with the pointing vector and forecast, secondary targets muted
+with an ID/confidence tag and no forecast. The primary is sticky — a
+challenger must beat its confidence by `--challenger-margin` (default
+0.15) sustained for `--challenger-sustain-s` (default 0.5 s) to take
+over, so one high-confidence false detection cannot steal the target; if
+the primary is lost for more than `--primary-grace-s` (default 1 s), the
+best visible target takes over. `--primary-id` pins a manual choice.
+
+If a track disappears and a new ID appears within `--lost-timeout-s`
+near its predicted position with a similar box size, the old state
+(filter, trail, primary status) is re-linked to the new ID instead of
+starting over. All durations are in seconds and converted with the
+actual FPS, so behaviour matches at 30 and 60 fps.
+
+ReID (`with_reid` in `configs/botsort_drone.yaml`) stays **off** by
+default: there is no measurement yet that it reduces ID switches on this
+footage. Enable it in the config to try, and measure with
+`evaluate_tracking.py` before making it the default.
+
+The pointing CSV has one row per frame for the primary target:
+`frame, track_id, conf, cx, cy, pan_deg, tilt_deg` (empty fields while the
+primary is lost), so `predict_motion.py` reads it unchanged. The tracks
+CSV has one row per target seen: `frame, track_id, is_primary, conf, cx,
+cy, pan_deg, tilt_deg`, for multi-target analysis.
 
 ## Results
 

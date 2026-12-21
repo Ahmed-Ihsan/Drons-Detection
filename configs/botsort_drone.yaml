@@ -7,7 +7,9 @@ tracker_type: botsort # (str) Tracker backend: botsort
 track_high_thresh: 0.25 # (float) First-stage match threshold; raise for cleaner tracks, lower to keep more
 track_low_thresh: 0.05
 new_track_thresh: 0.4
-track_buffer: 150 # keep lost tracks for 5 s at 30 fps (small drones blink in and out)
+track_buffer: 150 # frames; = 5 s at 30 fps. track_hud.py regenerates this from
+# --tracker-buffer-s (seconds) at the video's actual FPS, so edit seconds there,
+# not frames here. Small drones blink in and out, hence the long buffer.
 match_thresh: 0.8 # (float) Association similarity threshold (IoU/cost); tune with detector quality
 fuse_score: True # (bool) Fuse detection score with motion/IoU for matching; stabilizes weak detections
 
@@ -17,5 +19,9 @@ gmc_method: sparseOptFlow # (str) Global motion compensation: sparseOptFlow|orb|
 # ReID model related thresh
 proximity_thresh: 0.5 # (float) Min IoU to consider tracks proximate for ReID; higher is stricter
 appearance_thresh: 0.8 # (float) Min appearance similarity for ReID; raise to avoid identity swaps
-with_reid: False # (bool) Enable ReID model use; needs extra model and compute
+with_reid: False # (bool) ReID appearance model. OFF by default (Stage 2): no
+# measurement yet that it reduces ID switches on this footage, and it costs
+# compute. To try it: set True (model: auto uses detector features), then
+# measure ID switches with evaluate_tracking.py / measure_baseline.py against
+# the with_reid: False baseline before making it the default.
 model: auto # (str) ReID model name/path; "auto" uses detector features if available
