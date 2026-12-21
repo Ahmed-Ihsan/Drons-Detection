@@ -1,8 +1,9 @@
 """Track a drone and render an instrument-style tracking display.
 
 Overlay: boresight with 5/10 degree rings, target reticle, pointing vector, measured trail (amber),
-constant-velocity Kalman forecast (white, camera-motion compensated) ending in a calibrated
-~90% region, and a readout strip with pan/tilt error. Rendered at --scale x the source resolution.
+constant-velocity Kalman forecast (white, camera-motion compensated) ending in an uncertainty
+region (~90% on tuning videos, ~84% held out at 1 s; see calibrate_forecast.py), and a readout
+strip with pan/tilt error. Rendered at --scale x the source resolution.
 """
 
 import argparse
@@ -33,8 +34,12 @@ bgr = lambda c: c[::-1]  # noqa: E731
 AMBER, ICE, SLATE, INK = bgr(AMBER_RGB), bgr(ICE_RGB), bgr(SLATE_RGB), bgr(INK_RGB)
 
 # The Kalman covariance is very conservative on these tracks (2-sigma held 99-100% of outcomes).
-# 0.62 sigma was calibrated on drone_short_1/2 for 90% coverage at 1 s; it held 84-86% on the
-# held-out videos (drone.mp4, drone_short_3.mp4).
+# Re-measured 2026-12-21 with calibrate_forecast.py (pseudo-GT pointing CSVs, hindsight camera
+# motion): sigma=0.62 covers 90.9% at 1 s on the tuning videos (drone_short_1/2, n=548) but
+# 84.1% on held-out drone.mp4+drone_short_3 (n=6090). Re-tuning on the same tuning videos gives
+# sigma90=0.61, so the constant stays; the ellipse is ~85% held out, not 90%. A sigma near 0.83
+# would hit 90% on the held-out set, but fitting it there would invalidate that set — collect
+# more tuning videos before raising it. See results/baseline_report.md.
 ELLIPSE_SIGMA = 0.62
 SHIFT = 4  # sub-pixel drawing: coordinates carry 4 fractional bits, so the reticle glides instead of snapping
 MINUS = "−"
