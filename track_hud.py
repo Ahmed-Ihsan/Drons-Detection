@@ -221,7 +221,7 @@ class Renderer:
             texts.append(((self.u(x), y0 + self.u(7)), label, self.f_label, MIST_RGB, "la"))
             vcol = ICE_RGB if value != dash else SLATE_RGB
             texts.append(((self.u(x), y0 + self.u(18)), value, self.f_value, vcol, "la"))
-        secs = st["time"]
+        secs = round(st["time"], 1)  # before splitting, or 59.98 s would read 0:60.0
         texts.append(((self.W - self.u(10), y0 + self.u(7)), f"Frame {st['frame']}", self.f_label, MIST_RGB, "ra"))
         texts.append(((self.W - self.u(10), y0 + self.u(18)), f"{int(secs // 60)}:{secs % 60:04.1f}", self.f_value, ICE_RGB, "ra"))
 
