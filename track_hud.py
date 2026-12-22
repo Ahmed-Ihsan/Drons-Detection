@@ -22,6 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 from ultralytics import YOLO
 
 from camera import Camera
+from cuts import SceneCuts
 from live import CSV_HEADER, CameraError, CsvRows, LiveCamera, Rate, camera_index, recording_name
 from tracking import DISTANCE, TargetFollower, track_frames
 
@@ -241,6 +242,7 @@ def run(frames, args, fps, raw_path, rows, source_name, live=None):
     writer = renderer = camera = follower = None
     readout = None  # smoothed numbers for the strip, so digits don't flicker every frame
     restarts, search = 0, None
+    cuts = SceneCuts() if live is None else None  # a camera has no splices, but it may be turned quickly
 
     try:
         for frame, (img, boxes, motion) in enumerate(frames):
@@ -257,6 +259,8 @@ def run(frames, args, fps, raw_path, rows, source_name, live=None):
                                              (renderer.W, renderer.H))
 
             hit = follower.update(boxes, motion)
+            if cuts is not None and cuts.update(img, hit and hit.center):
+                follower.cut_trail()
             st = {"frame": frame, "time": frame / fps, "hit": hit is not None, "id": None, "conf": None, "box": None, "t": None,
                   "search": None, "forecast": None, "trail": None, "readout": None}
             if hit:
@@ -302,6 +306,8 @@ def run(frames, args, fps, raw_path, rows, source_name, live=None):
     finally:
         if writer is not None:
             writer.release()
+        if cuts is not None:
+            print(f"scene cuts at frames {cuts.frames}")
 
 
 def encode(raw_path, out_path, fps=None):

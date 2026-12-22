@@ -16,20 +16,14 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import cv2
-import numpy as np
+
+from cuts import SceneCuts
 
 HERE = Path(__file__).parent
 LABELS = HERE / "labels"
 PAGE = HERE / "label_review.html"
 MODEL = "runs/drone/drone_yolo26s_20k/weights/best.pt"
 STRIDE = {"drone": 15, "drone_short_1": 5, "drone_short_2": 5, "drone_short_3": 5}  # frames between labels
-
-# These clips are edited: the drone is spliced from one place to another. A new track after a splice is
-# correct, so the evaluation needs to know where they are.
-CUT_IMAGE_CHANGE = 8.0  # mean grey-level change between frames; ordinary motion stays below 2
-CUT_JUMP_PX = 60  # a hop the drone cannot make in one frame...
-CUT_JUMP_CHANGE = 1.0  # ...counts as a splice only if the whole image also changed a little
-CUT_JUMP_GAP = 20  # frames without a detection the hop may span
 
 
 def load(stem):
@@ -74,22 +68,13 @@ def center(box):
 def draft_video(model, stem, stride):
     """Suggest boxes on every `stride`-th frame and find the video's cuts."""
     old = load(stem)["frames"] if (LABELS / f"{stem}.json").exists() else {}
-    frames, cuts, prev_small, prev_box = {}, [], None, None
-    changes = []  # (image change, frame) since the last detection
+    # The drone is spliced from one place to another. A new track after a splice is correct, so the
+    # evaluation needs to know where the cuts are.
+    frames, cuts = {}, SceneCuts()
     for i, frame in enumerate(read_frames(stem)):
         h, w = frame.shape[:2]
-        small = cv2.resize(frame, (64, 48)).astype(np.float32)
         box, conf = best_box(model, frame, 640)
-        changes.append((0.0 if prev_small is None else float(np.abs(small - prev_small).mean()), i))
-        prev_small = small
-        if changes[-1][0] > CUT_IMAGE_CHANGE:
-            cuts.append(i)
-        if box is not None:
-            jumped = prev_box and math.dist(center(box), center(prev_box)) > CUT_JUMP_PX
-            change, at = max(changes)
-            if jumped and len(changes) <= CUT_JUMP_GAP and change > CUT_JUMP_CHANGE and at not in cuts:
-                cuts.append(at)
-            prev_box, changes = box, []
+        cuts.update(frame, box and center(box))
         if i % stride == 0:
             hi, hi_conf = best_box(model, frame, 960)
             pick = hi if hi_conf >= 0.25 else (box if conf >= 0.25 else None)
@@ -98,8 +83,8 @@ def draft_video(model, stem, stride):
                               "check": not agree or pick is None or max(conf, hi_conf) < 0.4}
     frames.update({k: v for k, v in old.items() if v["reviewed"] or v["source"] != "detector"})
     ordered = {k: frames[k] for k in sorted(frames, key=int)}
-    save(stem, {"video": f"{stem}.mp4", "width": w, "height": h, "stride": stride, "cuts": cuts, "frames": ordered})
-    print(f"{stem}: {len(ordered)} frames, {sum(v['check'] for v in ordered.values())} doubtful, cuts at {cuts}")
+    save(stem, {"video": f"{stem}.mp4", "width": w, "height": h, "stride": stride, "cuts": cuts.frames, "frames": ordered})
+    print(f"{stem}: {len(ordered)} frames, {sum(v['check'] for v in ordered.values())} doubtful, cuts at {cuts.frames}")
 
 
 def valid_box(box, w, h):

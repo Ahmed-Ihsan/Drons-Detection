@@ -181,6 +181,11 @@ class TargetFollower:
         self.trail.append(hit.center)
         return TrackedBox(self.id, hit.conf, hit.box)
 
+    def cut_trail(self):
+        """Forget where the target was in an earlier shot; keep where it is now, if it was just seen."""
+        now = [self.trail[-1]] if self.trail and self.lost == 0 else []
+        self.trail = deque(now, maxlen=self.trail.maxlen)
+
     @property
     def expected(self):
         """Where the target should be now, or None once coasting has gone on too long."""
