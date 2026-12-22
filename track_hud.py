@@ -18,7 +18,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, features
 from ultralytics import YOLO
 
 from camera import Camera
@@ -43,6 +43,11 @@ AMBER, ICE, SLATE, INK = bgr(AMBER_RGB), bgr(ICE_RGB), bgr(SLATE_RGB), bgr(INK_R
 ELLIPSE_SIGMA = 0.62
 SHIFT = 4  # sub-pixel drawing: coordinates carry 4 fractional bits, so the reticle glides instead of snapping
 MINUS = "−"
+
+# Equal-width digits need Raqm, which Pillow lacks on a Mac without FriBiDi. The plain layout works there too.
+RAQM = features.check("raqm")
+LAYOUT = ImageFont.Layout.RAQM if RAQM else ImageFont.Layout.BASIC
+TEXT_FEATURES = ["tnum"] if RAQM else None
 
 
 def signed(v, digits=1):
@@ -87,7 +92,7 @@ class Renderer:
         self.W, self.H = int(w * scale), int(h * scale)
         self.title, self.subtitle, self.source_name = title, subtitle, source_name
         u = scale  # 1 unit = 1 source pixel
-        f = lambda path, size: ImageFont.truetype(str(path), round(size * u), layout_engine=ImageFont.Layout.RAQM)  # noqa: E731
+        f = lambda path, size: ImageFont.truetype(str(path), round(size * u), layout_engine=LAYOUT)  # noqa: E731
         self.f_label = f(FONT_REGULAR, 8.5)
         self.f_value = f(FONT_REGULAR, 12)
         self.f_status = f(FONT_BOLD, 11)
@@ -224,7 +229,7 @@ class Renderer:
         pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
         d = ImageDraw.Draw(pil)
         for xy, s, font, rgb, anchor in texts:
-            d.text(xy, s, font=font, fill=rgb, anchor=anchor, features=["tnum"])
+            d.text(xy, s, font=font, fill=rgb, anchor=anchor, features=TEXT_FEATURES)
         return cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
 
 
