@@ -1,0 +1,11 @@
+path,mode,rms_deg,median_deg,p95_deg,within_1deg_pct,in_view_pct
+hover,current,0.078,0.075,0.116,100.0,100.0
+hover,forecast,0.029,0.025,0.05,100.0,100.0
+straight,current,1.931,1.211,3.664,42.719,100.0
+straight,forecast,0.369,0.169,0.841,97.854,100.0
+circle,current,1.254,1.021,2.374,48.044,100.0
+circle,forecast,0.265,0.18,0.543,100.0,100.0
+turn,current,1.906,1.898,2.523,2.92,100.0
+turn,forecast,0.379,0.284,0.688,99.485,100.0
+random,current,0.834,0.671,1.505,77.852,100.0
+random,forecast,0.315,0.218,0.605,99.615,100.0

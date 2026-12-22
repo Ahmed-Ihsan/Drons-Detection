@@ -78,6 +78,7 @@ date and time, `results/live_<date>_<time>_hud.mp4` and `_hud_pointing.csv`, how
 | [`evaluate_tracking.py`](evaluate_tracking.py) | Scores trackers against the labels, and counts false alarms on drone-free clips | `results/tracking_eval.csv` |
 | [`track_drone.py`](track_drone.py) | Plain Ultralytics tracking with standard boxes, kept as the baseline | `runs/track/drone/`, `<name>_tracks.csv` |
 | [`predict_motion.py`](predict_motion.py) | Tunes the forecast on two clips and scores it on two others | `results/prediction_eval.csv` |
+| [`noor_tasks/simulate_gimbal.py`](noor_tasks/simulate_gimbal.py) | Tests aiming on a simulated pan/tilt mount | `noor_tasks/results/simulator*` |
 | [`train_drone.py`](train_drone.py) | Retrains YOLO26s on the drone dataset; `--resume` continues a run | `runs/drone/<name>/` |
 | [`prepare_dataset.py`](prepare_dataset.py) | Unpacks the dataset zips and builds the train, val and test lists | `datasets/seraphim/seraphim.yaml` |
 | [`segment_video.py`](segment_video.py) | General YOLO instance segmentation on any video | `runs/segment/` |
@@ -152,6 +153,20 @@ forecast, not how accurately the drone is located. Full write-ups are in
 [`results/results_20k.md`](results/results_20k.md) and
 [`results/results_prediction.md`](results/results_prediction.md).
 
+### Aiming, in simulation
+
+`python -m noor_tasks.simulate_gimbal` flies a virtual drone past a virtual CVR-001 mount (22.2° camera, 85 ms
+delay, 340°/s) and lets the real tracker aim it. RMS aiming error, 10 runs per path:
+
+| Aim at | Hover | Straight, 20 m/s at 30 m | Circle | Sudden turn | Random |
+|---|---|---|---|---|---|
+| Current position | 0.08° | 1.93° | 1.25° | 1.91° | 0.83° |
+| **Forecast** | **0.03°** | **0.37°** | **0.27°** | **0.38°** | **0.32°** |
+
+The drone stayed in the picture in every run. During the sudden turn itself the forecast overshoots for a moment.
+The simulated mount reaches full speed at once and its camera motion is known exactly, so expect larger errors on
+the real one. Table and plot: [`noor_tasks/results/`](noor_tasks/results/).
+
 ## Hardware
 
 The robot is designed but not built yet. Each sheet is a standalone HTML page in [`docs/`](docs/).
@@ -187,6 +202,7 @@ docs/         Hardware drawings and the 3D model
 fonts/        B612, the cockpit typeface used on the tracking display
 labels/       Drone positions on the sample clips, for evaluation
 results/      Rendered videos, pointing CSVs, evaluation tables
+noor_tasks/   Gimbal simulator, and run_all.sh to redo every result on a Mac
 tests/        Unit tests: python -m unittest
 runs/drone/   Training curves, test plots and best.pt weights
 videos/       Sample input clips
