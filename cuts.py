@@ -21,17 +21,18 @@ class SceneCuts:
         self._changes = []  # (image change, frame) since then
 
     def update(self, image, position):
-        """position: drone centre in pixels, or None. Returns True if a cut was found.
+        """position: drone centre in pixels, or None. Returns True if the past should be forgotten now.
 
-        A cut that barely changes the image is only noticed when the drone is seen again, a few frames late.
+        That is when a cut was found, or when the image changed a little while the drone was out of sight. The
+        second may turn out to be a cut, but `frames` can only tell once the drone is seen again.
         """
         self._frame += 1
         small = cv2.resize(image, (64, 48)).astype(np.float32)
         change = 0.0 if self._small is None else float(np.abs(small - self._small).mean())
         self._small = small
         self._changes.append((change, self._frame))
-        found = change > IMAGE_CHANGE
-        if found:
+        found = change > (JUMP_CHANGE if position is None else IMAGE_CHANGE)
+        if change > IMAGE_CHANGE:
             self.frames.append(self._frame)
         if position is not None:
             jumped = self._seen is not None and math.dist(position, self._seen) > JUMP_PX

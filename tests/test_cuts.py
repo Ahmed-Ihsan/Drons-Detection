@@ -28,14 +28,18 @@ class SceneCutsTest(unittest.TestCase):
 
     def test_the_cut_is_dated_to_the_image_change_when_the_drone_reappears_later(self):
         shots = [(100, (50, 50))] * 5 + [(102, None)] * 4 + [(102, (300, 50))]
-        self.assertEqual(cuts_in(shots), ([5], [9]))
+        self.assertEqual(cuts_in(shots), ([5], [5, 9]))  # suspected at 5, certain at 9
 
     def test_neither_sign_alone_is_a_cut(self):
         self.assertEqual(cuts_in([(100, (50, 50))] * 5 + [(100, (300, 50))] * 5), ([], []))  # another drone
         self.assertEqual(cuts_in([(100, (50, 50))] * 5 + [(102, (52, 50))] * 5), ([], []))  # a video keyframe
 
+    def test_a_missed_detection_at_a_keyframe_is_not_listed_as_a_cut(self):
+        shots = [(100, (50, 50))] * 5 + [(102, None)] + [(102, (54, 50))] * 3
+        self.assertEqual(cuts_in(shots), ([], [5]))
+
     def test_a_hop_after_a_long_absence_is_not_a_cut(self):
-        self.assertEqual(cuts_in([(100, (50, 50))] + [(102, None)] * 30 + [(102, (300, 50))]), ([], []))
+        self.assertEqual(cuts_in([(100, (50, 50))] + [(102, None)] * 30 + [(102, (300, 50))]), ([], [1]))
 
 
 class CutTrailTest(unittest.TestCase):
