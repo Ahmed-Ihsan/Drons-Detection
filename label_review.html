@@ -35,7 +35,7 @@
       <button id="prev"><span>السابق</span><kbd>→</kbd></button>
       <button id="next"><span>تخطي</span><kbd>←</kbd></button>
     </div>
-    <p class="mist">إذا كان المربع خاطئًا، ارسم مربعًا جديدًا بالفأرة على الدرون ثم اضغط Space. الإطارات المشكوك فيها تظهر أولًا، وكل قرار يُحفظ فورًا.</p>
+    <p class="mist">إذا كان المربع خاطئًا، ارسم مربعًا جديدًا بالفأرة على الدرون ثم اضغط Space. الإطارات التي يختلف فيها النموذج والتعليم تظهر أولًا، ثم المشكوك فيها، وكل قرار يُحفظ فورًا.</p>
     <p id="error" role="alert"></p>
   </aside>
 </main>
@@ -61,11 +61,12 @@ function draw() {
   z.drawImage(img, ox, oy, side, side, 0, 0, 280, 280);
   z.strokeStyle = "#ffb020"; z.strokeRect((x1 - ox) * k, (y1 - oy) * k, (x2 - x1) * k, (y2 - y1) * k);
 }
+const differs = it => it.overlap !== null && it.overlap < 0.5;
 function show() {
   const it = items[at], done = items.filter(i => i.reviewed).length;
   $("bar").max = items.length; $("bar").value = done;
   $("count").textContent = `رُوجع ${done} من ${items.length}`;
-  $("where").textContent = `${it.video} · إطار ${it.frame}` + (it.reviewed ? " · تمت مراجعته" : it.check ? " · مشكوك فيه" : "");
+  $("where").textContent = `${it.video} · إطار ${it.frame}` + (it.reviewed ? " · تمت مراجعته" : it.look ? " · يحتاج تدقيقًا (issue #2)" : differs(it) ? " · النموذج والتعليم مختلفان" : it.check ? " · مشكوك فيه" : "");
   box = it.box; drag = null;
   img.src = `/frame/${it.video}/${it.frame}`;
   draw();
@@ -107,7 +108,8 @@ document.onkeydown = e => {
 fetch("/api/labels").then(r => r.json()).then(all => {
   for (const [video, d] of Object.entries(all))
     for (const [frame, f] of Object.entries(d.frames)) items.push({ video, frame, ...f });
-  const rank = i => i.reviewed ? 2 : i.check ? 0 : 1;
+  // Waiting frames first. Among them: known trouble, where detector and label differ (worst first), other doubtful ones.
+  const rank = i => i.reviewed ? 3 : i.look ? -1 : differs(i) ? i.overlap : i.check ? 1 : 2;
   items.sort((a, b) => rank(a) - rank(b));  // stable: keeps video order within each group
   at = Math.max(0, items.findIndex(i => !i.reviewed));
   show();

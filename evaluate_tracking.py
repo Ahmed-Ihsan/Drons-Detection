@@ -16,6 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from label_videos import is_reviewed
 from predict_motion import to3
 from tracking import DISTANCE, TargetFollower, track_frames
 
@@ -138,7 +139,7 @@ def result_row(tracker, video, n, errors):
 def review_status():
     frames = [f for v in DRONE_VIDEOS
               for f in json.loads((HERE / "labels" / f"{v}.json").read_text())["frames"].values()]
-    return sum(f["reviewed"] for f in frames), len(frames)
+    return sum(map(is_reviewed, frames)), len(frames)
 
 
 def main():
@@ -146,6 +147,7 @@ def main():
     parser.add_argument("--trackers", nargs="+",
                         default=[DISTANCE, "configs/botsort_drone.yaml", "configs/bytetrack_drone.yaml"])
     parser.add_argument("--model", default=MODEL)
+    parser.add_argument("--device", help='where the detector runs, e.g. "cpu", "0" or "mps"')
     parser.add_argument("--conf", type=float, default=0.1)
     parser.add_argument("--out", type=Path, default=HERE / "results" / "tracking_eval.csv")
     args = parser.parse_args()
@@ -153,7 +155,10 @@ def main():
     from ultralytics import YOLO  # slow import, not needed by the tests
     rows = []
     for tracker in args.trackers:
-        for r in evaluate(YOLO(args.model), tracker, args.conf):
+        model = YOLO(args.model)
+        if args.device:
+            model.overrides["device"] = args.device
+        for r in evaluate(model, tracker, args.conf):
             rows.append(r)
             print("  ".join(f"{k}={v}" for k, v in r.items() if v is not None and not k.endswith("_n")), flush=True)
     fields = list(dict.fromkeys(k for r in rows for k in r))
