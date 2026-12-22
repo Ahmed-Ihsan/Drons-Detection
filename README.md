@@ -57,6 +57,17 @@ Point it at your own footage and tell it the camera's field of view so the angle
 python track_hud.py --source my_clip.mp4 --hfov 22.2 --lead 0.5 --show
 ```
 
+Or track live from a camera. `0` is the first webcam; a stream URL such as `rtsp://...` also works.
+The frame rate is measured at start-up (set it with `--fps` if you know it), the display shows the
+rate and the delay per frame, and `q` or Ctrl+C stops the run and keeps everything recorded so far:
+
+```bash
+python track_hud.py --source 0 --hfov 60 --show
+```
+
+A live run writes `results/live_cam0_<date>-<time>_hud.mp4` and `_hud_pointing.csv`, so recordings
+never overwrite each other. The CSV is written row by row, so it is complete even after Ctrl+C.
+
 ## Scripts
 
 | Script | What it does | Writes |
@@ -74,6 +85,8 @@ Useful options for `track_hud.py`:
 
 | Option | Default | Meaning |
 |---|---|---|
+| `--source` | `videos/drone.mp4` | Video file, camera number (`0` = first webcam) or stream URL |
+| `--fps` | from the source | Frame rate the forecast assumes. Files report their own; cameras are measured |
 | `--hfov` | `60` | Camera horizontal field of view in degrees, used to turn pixels into angles |
 | `--lead` | `1.0` | How far ahead the forecast is drawn, in seconds. `0` turns it off |
 | `--trail` | `45` | Length of the measured trail, in frames |
