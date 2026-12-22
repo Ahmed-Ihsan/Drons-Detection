@@ -9,7 +9,6 @@ import argparse
 import csv
 import math
 import subprocess
-from collections import deque
 from pathlib import Path
 
 import cv2
@@ -17,7 +16,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from ultralytics import YOLO
 
-from predict_motion import CameraMotion, KalmanCV
+from camera import Camera
+from tracking import DISTANCE, TargetFollower, track_frames
 
 HERE = Path(__file__).parent
 FONT_REGULAR = HERE / "fonts" / "B612-Regular.ttf"
@@ -73,10 +73,11 @@ class Layer:
 
 
 class Renderer:
-    def __init__(self, w, h, scale, hfov, fps, title, subtitle, source_name):
+    def __init__(self, camera, scale, fps, lead, title, subtitle, source_name):
+        w, h = camera.width, camera.height
         self.S, self.w, self.h, self.fps = scale, w, h, fps
+        self.camera, self.lead = camera, lead
         self.W, self.H = int(w * scale), int(h * scale)
-        self.deg_per_px = hfov / w
         self.title, self.subtitle, self.source_name = title, subtitle, source_name
         u = scale  # 1 unit = 1 source pixel
         f = lambda path, size: ImageFont.truetype(str(path), round(size * u), layout_engine=ImageFont.Layout.RAQM)  # noqa: E731
@@ -117,7 +118,7 @@ class Renderer:
         # Angular scale: short arcs at 5 and 10 degrees off-axis (full circles would compete with
         # the forecast region, which is the only closed shape on screen).
         for deg in (5, 10):
-            r = deg / self.deg_per_px
+            r = self.camera.radius(deg)
             for a0 in (0, 90, 180, 270):
                 L.ellipse(self.P(c), (self.R(r), self.R(r)), 0, ICE, 0.45, th1, a0 - 7, a0 + 7)
             texts.append(((self.u(c[0] + r + 3), self.u(c[1] - 3)), f"{deg}°", self.f_small, MIST_RGB, "ls"))
@@ -201,7 +202,7 @@ class Renderer:
             ("Pan", f"{signed(v['pan'])}°" if st["hit"] else dash),
             ("Tilt", f"{signed(v['tilt'])}°" if st["hit"] else dash),
             ("Off-axis", f"{v['err']:.1f}°" if st["hit"] else dash),
-            ("Forecast", "1.0 s ahead" if st["forecast"] is not None else dash),
+            ("Forecast", f"{self.lead:.1f} s ahead" if st["forecast"] is not None else dash),
         ]
         col_x = [100, 160, 232, 292, 352, 420]
         for (label, value), x in zip(fields, col_x):
@@ -220,90 +221,63 @@ class Renderer:
         return cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
 
 
-def pick_target(boxes, prev_id):
-    """Keep following the same track ID; otherwise take the most confident detection."""
-    if len(boxes) == 0:
-        return None
-    ids = boxes.id.int().tolist() if boxes.id is not None else [-1] * len(boxes)
-    confs = boxes.conf.tolist()
-    xyxy = boxes.xyxy.tolist()
-    i = ids.index(prev_id) if prev_id in ids else max(range(len(confs)), key=confs.__getitem__)
-    return ids[i], confs[i], xyxy[i]
+TRACKER_NAMES = {"distance": "distance", "botsort_drone": "BoT-SORT", "bytetrack_drone": "ByteTrack"}
+READOUT_SMOOTHING = 0.35
 
 
-def run(results, args, fps, raw_path, rows):
-    """Render every frame to raw_path and fill rows. Returns True if the viewer quit early."""
-    writer = renderer = None
-    trail = deque(maxlen=args.trail)
-    target_id, last_seen, lost_for = None, None, 0
-    cam, kf = CameraMotion(), None
+def run(frames, args, fps, raw_path, rows):
+    """Follow the target through `frames` and fill rows; render to raw_path unless it is None.
+
+    Returns True if the viewer quit early.
+    """
+    writer = renderer = camera = follower = None
     readout = None  # smoothed numbers for the strip, so digits don't flicker every frame
+    restarts, search = 0, None
 
     try:
-        for frame, r in enumerate(results):
-            h, w = r.orig_img.shape[:2]
-            if renderer is None:
-                renderer = Renderer(w, h, args.scale, args.hfov, fps, "Drone tracking",
-                                    "YOLO26s detector, BoT-SORT tracker, Kalman forecast", Path(args.source).name)
-                writer = cv2.VideoWriter(str(raw_path), cv2.VideoWriter_fourcc(*"mp4v"), fps,
-                                         (renderer.W, renderer.H))
-            c = (w / 2, h / 2)
-            deg_per_px = args.hfov / w
+        for frame, (img, boxes, motion) in enumerate(frames):
+            if camera is None:
+                h, w = img.shape[:2]
+                camera = Camera(w, h, args.hfov)
+                follower = TargetFollower(fps, w, q=args.q, trail=args.trail)
+                if raw_path is not None or args.show:
+                    name = TRACKER_NAMES.get(Path(args.tracker).stem, Path(args.tracker).stem)
+                    renderer = Renderer(camera, args.scale, fps, args.lead, "Drone tracking",
+                                        f"YOLO26s detector, {name} tracker, Kalman forecast", Path(args.source).name)
+                if raw_path is not None:
+                    writer = cv2.VideoWriter(str(raw_path), cv2.VideoWriter_fourcc(*"mp4v"), fps,
+                                             (renderer.W, renderer.H))
 
-            # Keep the filter and the trail in the current frame's coordinates as the camera moves.
-            A = cam(r.orig_img)
-            if kf is not None:
-                kf.warp(A)
-                kf.predict()
-            if trail:
-                moved = cv2.transform(np.array([trail], dtype=np.float32), A)[0]
-                trail = deque((tuple(p) for p in moved.tolist()), maxlen=args.trail)
-
-            hit = pick_target(r.boxes, target_id)
-            st = {"frame": frame, "hit": bool(hit), "id": None, "conf": None, "box": None, "t": None,
+            hit = follower.update(boxes, motion)
+            st = {"frame": frame, "hit": hit is not None, "id": None, "conf": None, "box": None, "t": None,
                   "search": None, "forecast": None, "trail": None, "readout": None}
-
             if hit:
-                new_id, conf, box = hit
-                t = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
-                # A new identity or an implausible jump starts a fresh trail instead of drawing a
-                # straight line across the frame between two unrelated detections.
-                if new_id != target_id or (trail and math.dist(trail[-1], t) > 0.15 * w) or kf is None:
-                    trail.clear()
-                    kf = KalmanCV(q=args.q, r=2.0)
-                    kf.init(np.array(t, float))
-                    readout = None
+                t = hit.center
+                pan, tilt = camera.off_axis(*t)
+                now = {"pan": pan, "tilt": tilt, "err": math.hypot(pan, tilt), "conf": hit.conf}
+                if readout is None or follower.restarts != restarts:
+                    readout, restarts = now, follower.restarts
                 else:
-                    kf.update(np.array(t, float))
-                target_id = new_id
-                trail.append(t)
-                last_seen, lost_for = t, 0
-
-                pan, tilt = (t[0] - c[0]) * deg_per_px, -(t[1] - c[1]) * deg_per_px
-                now = {"pan": pan, "tilt": tilt, "err": math.hypot(pan, tilt), "conf": conf}
-                readout = now if readout is None else {k: readout[k] + 0.35 * (now[k] - readout[k]) for k in now}
-                st.update(id=target_id, conf=conf, box=box, t=t, readout=readout)
-                rows.append([frame, target_id, f"{conf:.3f}", round(t[0]), round(t[1]), f"{pan:.3f}", f"{tilt:.3f}"])
+                    readout = {k: readout[k] + READOUT_SMOOTHING * (now[k] - readout[k]) for k in now}
+                st.update(id=hit.id, conf=hit.conf, box=hit.box, t=t, readout=readout)
+                search = t
+                rows.append([frame, hit.id, f"{hit.conf:.3f}", f"{t[0]:.2f}", f"{t[1]:.2f}", f"{pan:.3f}", f"{tilt:.3f}"])
             else:
-                lost_for += 1
-                if lost_for > fps:  # coasting longer than 1 s is guesswork
-                    kf = None
-                if kf is not None:  # search where the drone should be now, not where it was
-                    last_seen = tuple(kf.x[:2])
-                if last_seen and lost_for < fps * 2:
-                    st["search"] = last_seen
-                if lost_for > args.trail:
-                    trail.clear()
+                search = follower.expected or search  # where the drone should be now, not where it was
+                if search and follower.lost < fps * 2:
+                    st["search"] = search
                 rows.append([frame, "", "", "", "", "", ""])
 
-            if args.lead > 0 and kf is not None and kf.updates >= 5:
-                st["forecast"] = kf.forecast(max(3, round(args.lead * fps)))
-            st["trail"] = list(trail)
-
-            img = renderer.draw(r.orig_img, st)
-            writer.write(img)
+            if renderer is None:
+                continue
+            if args.lead > 0:
+                st["forecast"] = follower.forecast(max(3, round(args.lead * fps)))
+            st["trail"] = list(follower.trail)
+            out = renderer.draw(img, st)
+            if writer is not None:
+                writer.write(out)
             if args.show:
-                cv2.imshow("drone tracking", img)
+                cv2.imshow("drone tracking", out)
                 if cv2.waitKey(1) & 0xFF == ord("q"):
                     return True
         return False
@@ -317,13 +291,15 @@ def main():
     parser.add_argument("--model", default="runs/drone/drone_yolo26s_20k/weights/best.pt")
     parser.add_argument("--source", default="videos/drone.mp4")
     parser.add_argument("--conf", type=float, default=0.1)
-    parser.add_argument("--tracker", default="configs/botsort_drone.yaml")
+    parser.add_argument("--tracker", default=DISTANCE,
+                        help='"distance" (default) or an Ultralytics tracker YAML, e.g. configs/botsort_drone.yaml')
     parser.add_argument("--hfov", type=float, default=60.0, help="camera horizontal field of view, degrees")
     parser.add_argument("--trail", type=int, default=45, help="trail length in frames")
     parser.add_argument("--lead", type=float, default=1.0, help="forecast horizon drawn, seconds (0 = off)")
     parser.add_argument("--q", type=float, default=1.0, help="Kalman process noise (tuned by predict_motion.py)")
     parser.add_argument("--scale", type=float, default=2.0, help="output resolution multiplier")
     parser.add_argument("--show", action="store_true", help="display frames live (q to quit)")
+    parser.add_argument("--no-video", action="store_true", help="write only the pointing CSV; much faster")
     args = parser.parse_args()
 
     cap = cv2.VideoCapture(args.source)
@@ -338,12 +314,11 @@ def main():
     csv_path = out_dir / f"{stem}_hud_pointing.csv"
 
     model = YOLO(args.model)
-    results = model.track(source=args.source, conf=args.conf, tracker=args.tracker,
-                          persist=True, stream=True, verbose=False)
+    frames = track_frames(model, args.source, args.tracker, args.conf, fps, q=args.q)
 
     rows = []
     try:
-        stopped_early = run(results, args, fps, raw_path, rows)
+        stopped_early = run(frames, args, fps, None if args.no_video else raw_path, rows)
     except KeyboardInterrupt:
         stopped_early = True
     finally:
@@ -360,14 +335,15 @@ def main():
         cw.writerow(["frame", "track_id", "conf", "cx", "cy", "pan_deg", "tilt_deg"])
         cw.writerows(rows)
 
-    # Re-encode to H.264 so the video plays in browsers and most players.
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw_path), "-c:v", "libx264",
-                    "-crf", "20", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-                    str(out_path)], check=True)
-    raw_path.unlink()
+    if not args.no_video:
+        # Re-encode to H.264 so the video plays in browsers and most players.
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw_path), "-c:v", "libx264",
+                        "-crf", "20", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                        str(out_path)], check=True)
+        raw_path.unlink()
     tracked = sum(1 for row in rows if row[1] != "")
     print(f"{len(rows)} frames, target tracked in {tracked} ({100 * tracked / max(len(rows), 1):.1f}%)")
-    print(f"saved {out_path} and {csv_path}")
+    print(f"saved {csv_path}" if args.no_video else f"saved {out_path} and {csv_path}")
 
 
 if __name__ == "__main__":

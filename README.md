@@ -10,14 +10,14 @@ so a pan/tilt robot can aim at where the drone is going rather than where it was
 
 | Detection, test split | Tracking, long video | Forecast error, 0.5 s ahead |
 |---|---|---|
-| **0.921** mAP50 on 8,348 images | Drone held in **97.6%** of 7,201 frames | **7.9 px** median, under half the no-motion baseline |
+| **0.921** mAP50 on 8,348 images | On the drone in **97.0%** of 668 labelled frames (draft labels) | **8.6 px** median, under half the no-motion baseline |
 
 ## How it works
 
 ```mermaid
 flowchart LR
     A[Camera frame] --> B[YOLO26s<br/>drone detector]
-    B --> C[BoT-SORT<br/>tracker]
+    B --> C[Distance<br/>tracker]
     C --> D[Kalman filter<br/>constant velocity]
     E[Camera motion<br/>optical flow + RANSAC] --> D
     D --> F[Tracking display<br/>and pointing CSV]
@@ -26,8 +26,8 @@ flowchart LR
 
 1. **Detect.** YOLO26s is retrained on the Seraphim drone dataset. The stock COCO model never says
    "drone": on the same video it reports airplanes, kites, birds and cows.
-2. **Track.** BoT-SORT keeps one identity per drone. Lost tracks are held for 5 seconds because small,
-   distant drones blink in and out of detection.
+2. **Track.** Each detection is matched by its distance from where a Kalman filter expects the drone.
+   Trackers that match by box overlap lose a 10 px drone as soon as it moves its own width in a frame.
 3. **Forecast.** A constant-velocity Kalman filter predicts the drone's position. Camera shake is removed
    first, so the filter sees the drone's motion and not the camera's.
 4. **Point.** Each frame gets a pan and tilt error in degrees, written to CSV and drawn on the display.
@@ -62,7 +62,9 @@ python track_hud.py --source my_clip.mp4 --hfov 22.2 --lead 0.5 --show
 | Script | What it does | Writes |
 |---|---|---|
 | [`track_hud.py`](track_hud.py) | Detects, tracks and forecasts, then draws the tracking display | `results/<name>_hud.mp4`, `_hud_pointing.csv` |
-| [`track_drone.py`](track_drone.py) | Plain detection and tracking with standard boxes | `runs/track/drone/`, `<name>_tracks.csv` |
+| [`label_videos.py`](label_videos.py) | `draft` suggests drone positions on the sample clips, `review` opens a page to correct them | `labels/<name>.json` |
+| [`evaluate_tracking.py`](evaluate_tracking.py) | Scores trackers against the labels, and counts false alarms on drone-free clips | `results/tracking_eval.csv` |
+| [`track_drone.py`](track_drone.py) | Plain Ultralytics tracking with standard boxes, kept as the baseline | `runs/track/drone/`, `<name>_tracks.csv` |
 | [`predict_motion.py`](predict_motion.py) | Tunes the forecast on two clips and scores it on two others | `results/prediction_eval.csv` |
 | [`train_drone.py`](train_drone.py) | Retrains YOLO26s on the drone dataset; `--resume` continues a run | `runs/drone/<name>/` |
 | [`prepare_dataset.py`](prepare_dataset.py) | Unpacks the dataset zips and builds the train, val and test lists | `datasets/seraphim/seraphim.yaml` |
@@ -76,7 +78,8 @@ Useful options for `track_hud.py`:
 | `--lead` | `1.0` | How far ahead the forecast is drawn, in seconds. `0` turns it off |
 | `--trail` | `45` | Length of the measured trail, in frames |
 | `--q` | `1.0` | Kalman process noise, as tuned by `predict_motion.py` |
-| `--tracker` | `configs/botsort_drone.yaml` | Tracker settings. `configs/bytetrack_drone.yaml` is the alternative |
+| `--tracker` | `distance` | The distance tracker, or an Ultralytics YAML such as `configs/botsort_drone.yaml` |
+| `--no-video` | off | Write only the pointing CSV, which is much faster |
 | `--scale` | `2.0` | Output resolution as a multiple of the source |
 | `--show` | off | Show frames live while rendering. Press `q` to stop |
 
@@ -97,17 +100,23 @@ RTX 4060 Laptop GPU). Scored on the official test split of 8,348 images containi
 
 ### Tracking
 
-BoT-SORT with camera-motion compensation, detector confidence 0.1.
+Scored on 668 labelled frames from four clips, detector confidence 0.1. "On the drone" means the followed
+target is within one drone size (at least 10 px) of the label.
 
-| Video | Frames | Drone found | Track IDs |
+| Tracker | On the drone | Same, `drone_short_3.mp4` | ID changes within a shot |
 |---|---|---|---|
-| `drone.mp4` | 7,201 | 97.6% | 34 |
-| `drone_short_1.mp4` | 320 | 98.1% | 1 |
-| `drone_short_2.mp4` | 314 | 100% | 1 |
-| `drone_short_3.mp4` | 300 | 81.7% | 4 |
+| Before: BoT-SORT, old target logic | 96.1% | 80.0% | 57 |
+| BoT-SORT, new target logic | 95.4% | 78.3% | 25 |
+| ByteTrack, new target logic | 95.4% | 78.3% | 27 |
+| **Distance tracker, new target logic** | **97.0%** | **95.0%** | **3** |
 
-On `drone.mp4`, stock ByteTrack found the drone in 95.6% of frames with 44 IDs. Tuned ByteTrack
-reached 97.5% with 36 IDs.
+**The labels are drafts.** They come from the same detector at a higher resolution, with four frames
+corrected by hand, and their review is not finished. Run `python label_videos.py review`, then
+`python evaluate_tracking.py`, to get final numbers.
+
+False alarms are the main weakness. On two clips with no drone, a target is still followed in 8.0%
+(`street-traffic.mp4`) and 32.6% (`person-bicycle-car.mp4`) of frames, because every training image
+contains a drone. The tracker cannot fix that; negative training images can.
 
 ### Forecasting
 
@@ -115,12 +124,12 @@ Mean / median error in pixels on 640 px wide frames, measured on videos held out
 
 | Method | 0.25 s | 0.5 s | 1.0 s |
 |---|---|---|---|
-| Assume no motion | 15.5 / 10.1 | 27.6 / 18.2 | 49.2 / 31.7 |
-| **Constant velocity** | **6.9 / 3.5** | **14.9 / 7.9** | **38.5 / 23.1** |
-| Constant acceleration | 8.0 / 4.2 | 19.0 / 11.6 | 59.6 / 40.4 |
+| Assume no motion | 15.3 / 11.3 | 27.4 / 20.5 | 49.9 / 39.1 |
+| **Constant velocity** | **5.9 / 3.5** | **14.1 / 8.6** | **39.8 / 27.5** |
+| Constant acceleration | 6.5 / 3.9 | 17.5 / 10.4 | 63.8 / 39.0 |
 
 All rows use camera-motion compensation. Constant acceleration loses because acceleration estimated
-from a few noisy pixels grows quadratically when extrapolated. The drawn 90% region covered 84–86% of
+from a few noisy pixels grows quadratically when extrapolated. The drawn 90% region covered 83–85% of
 outcomes on held-out video, so it is slightly overconfident.
 
 The "ground truth" is the detector's own later output, so these numbers measure how well the motion is
@@ -161,7 +170,9 @@ Arabic interface. Drag to orbit, let it follow the simulated drone, and hold the
 configs/      Tracker settings (BoT-SORT, ByteTrack)
 docs/         Hardware drawings and the 3D model
 fonts/        B612, the cockpit typeface used on the tracking display
+labels/       Drone positions on the sample clips, for evaluation
 results/      Rendered videos, pointing CSVs, evaluation tables
+tests/        Unit tests: python -m unittest
 runs/drone/   Training curves, test plots and best.pt weights
 videos/       Sample input clips
 ```

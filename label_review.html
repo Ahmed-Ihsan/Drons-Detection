@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>مراجعة تعليم الدرون</title>
+<style>
+  :root { --ink: #0e1a24; --panel: #172733; --ice: #e8f1f8; --mist: #8fa3b3; --amber: #ffb020; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--ice); font: 16px/1.6 system-ui, "Noto Sans Arabic", sans-serif; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; padding: 16px; max-width: 1280px; margin: auto; }
+  canvas { width: 100%; display: block; background: #000; }
+  #view { cursor: crosshair; touch-action: none; }
+  aside > * { margin: 0 0 14px; }
+  h1 { font-size: 20px; }
+  button { font: inherit; width: 100%; padding: 9px 12px; margin-bottom: 8px; border: 1px solid #35505f; border-radius: 6px;
+           background: var(--panel); color: var(--ice); cursor: pointer; display: flex; justify-content: space-between; }
+  button:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+  #ok { background: var(--amber); color: var(--ink); border-color: var(--amber); font-weight: 700; }
+  kbd { font: 13px ui-monospace, monospace; opacity: .75; }
+  progress { width: 100%; accent-color: var(--amber); }
+  .mist { color: var(--mist); font-size: 14px; }
+  #error { color: #ff8f7a; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <div><canvas id="view"></canvas></div>
+  <aside>
+    <h1>أين الدرون؟</h1>
+    <div><progress id="bar"></progress><div id="count" class="mist"></div></div>
+    <canvas id="zoom" width="280" height="280"></canvas>
+    <div id="where"></div>
+    <div>
+      <button id="ok"><span>المربع صحيح</span><kbd>Space</kbd></button>
+      <button id="none"><span>لا يوجد درون</span><kbd>N</kbd></button>
+      <button id="prev"><span>السابق</span><kbd>→</kbd></button>
+      <button id="next"><span>تخطي</span><kbd>←</kbd></button>
+    </div>
+    <p class="mist">إذا كان المربع خاطئًا، ارسم مربعًا جديدًا بالفأرة على الدرون ثم اضغط Space. الإطارات المشكوك فيها تظهر أولًا، وكل قرار يُحفظ فورًا.</p>
+    <p id="error" role="alert"></p>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const view = $("view"), zoom = $("zoom"), img = new Image();
+let items = [], at = 0, box = null, drag = null, busy = false;
+
+function draw() {
+  if (!img.complete || !img.naturalWidth) return;
+  const w = view.width = img.naturalWidth * 2, h = view.height = img.naturalHeight * 2;
+  const g = view.getContext("2d");
+  g.drawImage(img, 0, 0, w, h);
+  const z = zoom.getContext("2d");
+  z.fillStyle = "#000"; z.fillRect(0, 0, 280, 280);
+  if (!box) return;
+  const [x1, y1, x2, y2] = box;
+  g.strokeStyle = "#ffb020"; g.lineWidth = 2;
+  g.strokeRect(x1 * 2 - 3, y1 * 2 - 3, (x2 - x1) * 2 + 6, (y2 - y1) * 2 + 6);
+  const side = Math.max(x2 - x1, y2 - y1) * 2 + 16, k = 280 / side;
+  const ox = (x1 + x2) / 2 - side / 2, oy = (y1 + y2) / 2 - side / 2;
+  z.imageSmoothingEnabled = false;
+  z.drawImage(img, ox, oy, side, side, 0, 0, 280, 280);
+  z.strokeStyle = "#ffb020"; z.strokeRect((x1 - ox) * k, (y1 - oy) * k, (x2 - x1) * k, (y2 - y1) * k);
+}
+function show() {
+  const it = items[at], done = items.filter(i => i.reviewed).length;
+  $("bar").max = items.length; $("bar").value = done;
+  $("count").textContent = `رُوجع ${done} من ${items.length}`;
+  $("where").textContent = `${it.video} · إطار ${it.frame}` + (it.reviewed ? " · تمت مراجعته" : it.check ? " · مشكوك فيه" : "");
+  box = it.box; drag = null;
+  img.src = `/frame/${it.video}/${it.frame}`;
+  draw();
+}
+function go(step) { at = Math.min(items.length - 1, Math.max(0, at + step)); show(); }
+async function decide(value) {
+  if (busy) return;
+  if (value === undefined) { $("error").textContent = "ارسم مربعًا أولًا، أو اختر «لا يوجد درون»."; return; }
+  busy = true;
+  const it = items[at];
+  try {
+    const r = await fetch("/api/label", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ video: it.video, frame: it.frame, box: value }) });
+    if (!r.ok) throw new Error(await r.text());
+    it.box = value; it.reviewed = true;
+    $("error").textContent = "";
+    if (at < items.length - 1) at++;
+    show();
+  } catch (e) { $("error").textContent = "لم يُحفظ القرار. تأكد أن الأداة ما زالت تعمل ثم أعد المحاولة. (" + e.message + ")"; }
+  busy = false;
+}
+const point = e => { const r = view.getBoundingClientRect();
+  return [(e.clientX - r.left) / r.width * img.naturalWidth, (e.clientY - r.top) / r.height * img.naturalHeight]
+    .map((v, i) => Math.min(Math.max(v, 0), i ? img.naturalHeight : img.naturalWidth)); };
+view.onpointerdown = e => { drag = point(e); view.setPointerCapture(e.pointerId); };
+view.onpointermove = e => { if (!drag) return; const p = point(e);
+  const b = [Math.min(drag[0], p[0]), Math.min(drag[1], p[1]), Math.max(drag[0], p[0]), Math.max(drag[1], p[1])];
+  if (b[2] - b[0] >= 1 && b[3] - b[1] >= 1) { box = b; draw(); } };
+view.onpointerup = view.onpointercancel = () => { drag = null; };
+img.onload = draw;
+$("ok").onclick = () => decide(box || undefined);
+$("none").onclick = () => decide(null);
+$("prev").onclick = () => go(-1);
+$("next").onclick = () => go(1);
+document.onkeydown = e => {
+  const act = { Space: "ok", KeyN: "none", ArrowRight: "prev", ArrowLeft: "next" }[e.code];
+  if (act && !e.repeat) { e.preventDefault(); document.activeElement.blur(); $(act).click(); }
+};
+fetch("/api/labels").then(r => r.json()).then(all => {
+  for (const [video, d] of Object.entries(all))
+    for (const [frame, f] of Object.entries(d.frames)) items.push({ video, frame, ...f });
+  const rank = i => i.reviewed ? 2 : i.check ? 0 : 1;
+  items.sort((a, b) => rank(a) - rank(b));  // stable: keeps video order within each group
+  at = Math.max(0, items.findIndex(i => !i.reviewed));
+  show();
+});
+</script>
+</html>

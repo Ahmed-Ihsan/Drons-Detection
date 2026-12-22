@@ -1,0 +1,702 @@
+{
+ "video": "drone_short_2.mp4",
+ "width": 640,
+ "height": 512,
+ "stride": 5,
+ "cuts": [],
+ "frames": {
+  "0": {
+   "box": [
+    400.5,
+    261.0,
+    409.8,
+    270.7
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "5": {
+   "box": [
+    401.0,
+    261.8,
+    411.0,
+    271.1
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "10": {
+   "box": [
+    401.5,
+    262.2,
+    411.6,
+    271.9
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "15": {
+   "box": [
+    401.9,
+    262.3,
+    412.3,
+    271.4
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "20": {
+   "box": [
+    402.3,
+    261.3,
+    412.5,
+    270.3
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "25": {
+   "box": [
+    402.7,
+    258.6,
+    412.9,
+    269.0
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "30": {
+   "box": [
+    402.4,
+    255.9,
+    412.9,
+    265.5
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "35": {
+   "box": [
+    402.1,
+    253.7,
+    412.7,
+    263.8
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "40": {
+   "box": [
+    401.1,
+    252.6,
+    411.8,
+    261.8
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "45": {
+   "box": [
+    400.0,
+    251.5,
+    411.9,
+    260.5
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "50": {
+   "box": [
+    399.1,
+    249.0,
+    410.9,
+    259.3
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "55": {
+   "box": [
+    397.9,
+    246.6,
+    410.0,
+    256.5
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "60": {
+   "box": [
+    396.5,
+    242.3,
+    409.1,
+    254.7
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "65": {
+   "box": [
+    395.5,
+    239.2,
+    408.2,
+    251.5
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "70": {
+   "box": [
+    395.0,
+    237.0,
+    408.1,
+    249.1
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "75": {
+   "box": [
+    395.6,
+    234.5,
+    409.2,
+    247.5
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "80": {
+   "box": [
+    398.2,
+    232.6,
+    413.0,
+    245.4
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "85": {
+   "box": [
+    401.9,
+    230.6,
+    419.5,
+    242.2
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "90": {
+   "box": [
+    411.2,
+    221.5,
+    427.5,
+    237.8
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "95": {
+   "box": [
+    417.8,
+    209.7,
+    434.3,
+    228.3
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "100": {
+   "box": [
+    423.0,
+    192.8,
+    440.8,
+    214.5
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "105": {
+   "box": [
+    425.9,
+    173.8,
+    445.3,
+    195.7
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "110": {
+   "box": [
+    427.6,
+    153.6,
+    448.6,
+    175.8
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "115": {
+   "box": [
+    429.6,
+    134.5,
+    451.0,
+    154.2
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "120": {
+   "box": [
+    432.0,
+    112.3,
+    454.5,
+    133.4
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "125": {
+   "box": [
+    433.8,
+    89.1,
+    456.6,
+    114.8
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "130": {
+   "box": [
+    435.3,
+    68.8,
+    458.1,
+    97.4
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "135": {
+   "box": [
+    435.7,
+    54.0,
+    458.8,
+    84.7
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "140": {
+   "box": [
+    433.9,
+    46.0,
+    457.6,
+    78.9
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "145": {
+   "box": [
+    430.4,
+    48.4,
+    453.8,
+    80.4
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "150": {
+   "box": [
+    425.5,
+    57.3,
+    448.7,
+    87.8
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "155": {
+   "box": [
+    420.1,
+    73.2,
+    442.1,
+    98.7
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "160": {
+   "box": [
+    413.7,
+    87.9,
+    435.5,
+    108.6
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "165": {
+   "box": [
+    407.5,
+    100.3,
+    429.4,
+    118.9
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "170": {
+   "box": [
+    401.1,
+    110.1,
+    421.5,
+    128.6
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "175": {
+   "box": [
+    395.0,
+    117.9,
+    414.5,
+    136.8
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "180": {
+   "box": [
+    389.7,
+    123.8,
+    408.5,
+    146.6
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "185": {
+   "box": [
+    390.1,
+    131.4,
+    407.6,
+    154.7
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "190": {
+   "box": [
+    394.7,
+    141.5,
+    412.6,
+    159.3
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "195": {
+   "box": [
+    399.5,
+    143.1,
+    417.3,
+    162.3
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "200": {
+   "box": [
+    404.4,
+    148.5,
+    421.5,
+    164.4
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "205": {
+   "box": [
+    407.7,
+    151.2,
+    425.2,
+    166.8
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "210": {
+   "box": [
+    410.8,
+    153.8,
+    428.4,
+    170.6
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "215": {
+   "box": [
+    414.1,
+    157.5,
+    430.9,
+    175.8
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "220": {
+   "box": [
+    416.0,
+    164.3,
+    433.3,
+    183.9
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "225": {
+   "box": [
+    418.0,
+    175.1,
+    435.0,
+    192.2
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "230": {
+   "box": [
+    419.6,
+    185.9,
+    436.0,
+    200.4
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "235": {
+   "box": [
+    421.2,
+    195.0,
+    436.9,
+    209.3
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "240": {
+   "box": [
+    422.3,
+    204.5,
+    438.2,
+    218.5
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "245": {
+   "box": [
+    423.1,
+    213.0,
+    438.7,
+    227.7
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "250": {
+   "box": [
+    424.1,
+    222.2,
+    438.8,
+    236.6
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "255": {
+   "box": [
+    424.1,
+    231.2,
+    438.8,
+    245.4
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "260": {
+   "box": [
+    424.1,
+    241.7,
+    437.9,
+    253.7
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "265": {
+   "box": [
+    423.3,
+    250.4,
+    436.7,
+    261.8
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "270": {
+   "box": [
+    422.5,
+    259.0,
+    435.3,
+    270.0
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "275": {
+   "box": [
+    420.3,
+    266.3,
+    433.4,
+    276.9
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "280": {
+   "box": [
+    418.6,
+    272.6,
+    431.3,
+    282.8
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "285": {
+   "box": [
+    416.3,
+    277.2,
+    429.2,
+    287.4
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "290": {
+   "box": [
+    413.2,
+    281.0,
+    425.6,
+    291.2
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "295": {
+   "box": [
+    409.5,
+    284.9,
+    422.3,
+    294.5
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "300": {
+   "box": [
+    407.3,
+    286.9,
+    419.6,
+    296.6
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "305": {
+   "box": [
+    406.2,
+    288.4,
+    418.4,
+    298.6
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  },
+  "310": {
+   "box": [
+    406.2,
+    288.9,
+    418.3,
+    299.6
+   ],
+   "reviewed": false,
+   "source": "detector",
+   "check": false
+  }
+ }
+}
