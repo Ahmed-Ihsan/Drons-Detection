@@ -362,7 +362,8 @@ def main():
     except KeyboardInterrupt:
         stopped_early = True
     finally:
-        cv2.destroyAllWindows()
+        if args.show:  # headless OpenCV builds (servers, CI, a Jetson without a desktop) have no windows
+            cv2.destroyAllWindows()
 
     if stopped_early:
         # A partial run must not overwrite the saved full-length video and CSV.
