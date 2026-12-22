@@ -68,6 +68,7 @@ python track_hud.py --source my_clip.mp4 --hfov 22.2 --lead 0.5 --show
 | [`predict_motion.py`](predict_motion.py) | Tunes the forecast on two clips and scores it on two others | `results/prediction_eval.csv` |
 | [`train_drone.py`](train_drone.py) | Retrains YOLO26s on the drone dataset; `--resume` continues a run | `runs/drone/<name>/` |
 | [`prepare_dataset.py`](prepare_dataset.py) | Unpacks the dataset zips and builds the train, val and test lists | `datasets/seraphim/seraphim.yaml` |
+| [`pan_tilt_sim.py`](pan_tilt_sim.py) | Simulates the gimbal: a drone on a known path, noisy detections, the real tracker, and a mount with limits and delay | `results/sim_aiming.csv`, `sim_aim_error.png` |
 | [`segment_video.py`](segment_video.py) | General YOLO instance segmentation on any video | `runs/segment/` |
 
 Useful options for `track_hud.py`:
@@ -137,6 +138,28 @@ forecast, not how accurately the drone is located. Full write-ups are in
 [`results/results_20k.md`](results/results_20k.md) and
 [`results/results_prediction.md`](results/results_prediction.md).
 
+### Pan/tilt simulation
+
+The gimbal is not built yet, so `python pan_tilt_sim.py` tests the aiming loop in software. A simulated
+drone flies four paths. Its detections get the measured noise (0.3 px) and miss rate (1.5% of frames) and
+go through the real `DistanceTracker` and `TargetFollower`. The mount follows the CVR-001 sheet: pan ±150°,
+tilt −10° to +80°, 340°/s, and an estimated 85 ms from photons to motion. The true drone position is known,
+so the pointing error is exact. Seed 0, 6 s per path:
+
+| Path | Aim at the last sighting: median / 95th pct | Aim at the 85 ms forecast: median / 95th pct |
+|---|---|---|
+| Hover, with gusts | 0.07° / 0.15° | 0.03° / 0.08° |
+| Straight crossing, 20 m/s at 30 m | 1.95° / 3.65° | 0.12° / 0.24° |
+| Circle, 10 m/s | 0.83° / 1.47° | 0.08° / 0.16° |
+| Sudden 90° turn | 1.35° / 3.10° | 0.06° / 0.59° |
+
+The drone stayed in view in every frame of every run. Aiming at where it was seen leaves the 3.2° lag the
+gimbal sheet predicts for a 38°/s crossing. Aiming at the forecast removes most of it, but here the forecast
+knows the delay exactly. On the rig the delay is only as good as its measurement; `--lead` shows what a
+wrong guess costs. These are simulation results with an idealised mount, not measurements.
+
+<img src="results/sim_aim_error.png" width="640" alt="Pointing error over time on the sudden-turn path, aiming at the last sighting versus the forecast">
+
 ## Hardware
 
 The robot is designed but not built yet. Each sheet is a standalone HTML page in [`docs/`](docs/).
@@ -183,7 +206,8 @@ when needed. For training, put the Seraphim zips in `datasets/seraphim/zips/` an
 
 ## Roadmap
 
-- Build CVR-001 and run the forecast in pan/tilt angles from the servo encoders
+- Build CVR-001, measure its real delay, and compare it with `pan_tilt_sim.py`
+- Run the forecast in pan/tilt angles from the servo encoders
 - Export the detector to TensorRT and run it live on the Jetson
 - Train on the full Seraphim set, with birds and aircraft as hard negatives
 - Try an interacting-multiple-model filter to cut the 1-second error
