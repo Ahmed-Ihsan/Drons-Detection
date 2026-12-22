@@ -1,0 +1,1 @@
+Linux, x86_64, Python 3.12.3, PyTorch 2.14.1+cu130, detector on cpu

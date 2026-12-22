@@ -12,7 +12,7 @@ so a pan/tilt robot can aim at where the drone is going rather than where it was
 
 | Detection, test split | Tracking, long video | Forecast error, 0.5 s ahead |
 |---|---|---|
-| **0.921** mAP50 on 8,348 images | On the drone in **97.0%** of 668 labelled frames (draft labels) | **8.6 px** median, under half the no-motion baseline |
+| **0.921** mAP50 on 8,348 images | On the drone in **97.0%** of 668 labelled frames (draft labels)<!-- on-drone --> | **8.6 px** median, under half the no-motion baseline |
 
 ## How it works
 
@@ -74,7 +74,7 @@ date and time, `results/live_<date>_<time>_hud.mp4` and `_hud_pointing.csv`, how
 | Script | What it does | Writes |
 |---|---|---|
 | [`track_hud.py`](track_hud.py) | Detects, tracks and forecasts, then draws the tracking display | `results/<name>_hud.mp4`, `_hud_pointing.csv` |
-| [`label_videos.py`](label_videos.py) | `draft` suggests drone positions on the sample clips, `review` opens a page to correct them | `labels/<name>.json` |
+| [`label_videos.py`](label_videos.py) | `draft` suggests drone positions on the sample clips, `compare` finds where the detector disagrees with them, `review` opens a page to correct them | `labels/<name>.json` |
 | [`evaluate_tracking.py`](evaluate_tracking.py) | Scores trackers against the labels, and counts false alarms on drone-free clips | `results/tracking_eval.csv` |
 | [`track_drone.py`](track_drone.py) | Plain Ultralytics tracking with standard boxes, kept as the baseline | `runs/track/drone/`, `<name>_tracks.csv` |
 | [`predict_motion.py`](predict_motion.py) | Tunes the forecast on two clips and scores it on two others | `results/prediction_eval.csv` |
@@ -116,6 +116,7 @@ RTX 4060 Laptop GPU). Scored on the official test split of 8,348 images containi
 
 ### Tracking
 
+<!-- tracking:start -->
 Scored on 668 labelled frames from four clips, detector confidence 0.1. "On the drone" means the followed
 target is within one drone size (at least 10 px) of the label.
 
@@ -133,6 +134,7 @@ corrected by hand, and their review is not finished. Run `python label_videos.py
 False alarms are the main weakness. On two clips with no drone, a target is still followed in 8.0%
 (`street-traffic.mp4`) and 32.6% (`person-bicycle-car.mp4`) of frames, because every training image
 contains a drone. The tracker cannot fix that; negative training images can.
+<!-- tracking:end -->
 
 ### Forecasting
 
