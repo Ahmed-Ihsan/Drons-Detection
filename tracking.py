@@ -228,16 +228,27 @@ def boxes_from(result):
     return [TrackedBox(i, c, tuple(xy)) for i, c, xy in zip(ids, b.conf.tolist(), b.xyxy.tolist())]
 
 
+def detect(model, source, tracker, conf):
+    """Yield the Ultralytics result for every frame of `source`, a video path or an iterable of images."""
+    if tracker == DISTANCE:
+        run, options = model.predict, {}
+    else:
+        run, options = model.track, {"tracker": tracker, "persist": True}
+    options.update(conf=conf, stream=True, verbose=False)
+    if isinstance(source, str):
+        yield from run(source=source, **options)
+    else:
+        for frame in source:
+            yield from run(source=frame, **options)
+
+
 def track_frames(model, source, tracker, conf, fps, q=1.0):
-    """Yield (frame, TrackedBox list, camera affine) for every frame of `source`.
+    """Yield (frame, TrackedBox list, camera affine) for every frame of `source` (see detect).
 
     tracker: "distance", or the path of an Ultralytics tracker YAML.
     """
     camera, distance = CameraMotion(), None
-    if tracker == DISTANCE:
-        results = model.predict(source=source, conf=conf, stream=True, verbose=False)
-    else:
-        results = model.track(source=source, conf=conf, tracker=tracker, persist=True, stream=True, verbose=False)
+    results = detect(model, source, tracker, conf)
     for r in results:
         A = camera(r.orig_img)
         boxes = boxes_from(r)

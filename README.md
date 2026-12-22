@@ -59,6 +59,16 @@ Point it at your own footage and tell it the camera's field of view so the angle
 python track_hud.py --source my_clip.mp4 --hfov 22.2 --lead 0.5 --show
 ```
 
+Use a live camera by giving its number instead of a file. It needs no display; add `--show` for a window:
+
+```bash
+python track_hud.py --source 0 --show            # stop with q or Ctrl+C
+python track_hud.py --source 0 --no-video --seconds 30 --device mps    # Apple Silicon, CSV only
+```
+
+The frame rate and the delay per frame are measured and printed while it runs. Each run is saved under its own
+date and time, `results/live_<date>_<time>_hud.mp4` and `_hud_pointing.csv`, however it is stopped.
+
 ## Scripts
 
 | Script | What it does | Writes |
@@ -81,6 +91,9 @@ Useful options for `track_hud.py`:
 | `--trail` | `45` | Length of the measured trail, in frames |
 | `--q` | `1.0` | Kalman process noise, as tuned by `predict_motion.py` |
 | `--tracker` | `distance` | The distance tracker, or an Ultralytics YAML such as `configs/botsort_drone.yaml` |
+| `--fps` | measured | Frame rate, if the file's or the measured one is wrong |
+| `--seconds` | off | Stop a camera after this long |
+| `--device` | automatic | Where the detector runs, such as `cpu`, `0` or `mps` |
 | `--no-video` | off | Write only the pointing CSV, which is much faster |
 | `--scale` | `2.0` | Output resolution as a multiple of the source |
 | `--show` | off | Show frames live while rendering. Press `q` to stop |
