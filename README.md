@@ -196,3 +196,4 @@ when needed. For training, put the Seraphim zips in `datasets/seraphim/zips/` an
 - Training data: the Seraphim drone dataset
 - Display typeface: [B612](https://b612-font.com/) by Airbus, under the SIL Open Font License
   ([`fonts/OFL.txt`](fonts/OFL.txt))
+[![Tests](https://github.com/Ahmed-Ihsan/Drons-Detection/actions/workflows/tests.yml/badge.svg)](https://github.com/Ahmed-Ihsan/Drons-Detection/actions/workflows/tests.yml)
