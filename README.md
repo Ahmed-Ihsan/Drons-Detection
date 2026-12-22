@@ -1,5 +1,7 @@
 # CVrobot
 
+[![Tests](https://github.com/Ahmed-Ihsan/Drons-Detection/actions/workflows/tests.yml/badge.svg)](https://github.com/Ahmed-Ihsan/Drons-Detection/actions/workflows/tests.yml)
+
 Finds a drone in a camera feed, keeps track of it, and predicts where it will be a second from now,
 so a pan/tilt robot can aim at where the drone is going rather than where it was.
 
