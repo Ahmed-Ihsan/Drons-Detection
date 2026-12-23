@@ -12,7 +12,7 @@ so a pan/tilt robot can aim at where the drone is going rather than where it was
 
 | Detection, test split | Tracking, long video | Forecast error, 0.5 s ahead |
 |---|---|---|
-| **0.921** mAP50 on 8,348 images | On the drone in **97.0%** of 668 labelled frames (draft labels)<!-- on-drone --> | **8.6 px** median, under half the no-motion baseline |
+| **0.921** mAP50 on 8,348 images | On the drone in **97.2%** of the 668 labelled frames that show it<!-- on-drone --> | **8.6 px** median, under half the no-motion baseline |
 
 ## How it works
 
@@ -117,22 +117,17 @@ RTX 4060 Laptop GPU). Scored on the official test split of 8,348 images containi
 ### Tracking
 
 <!-- tracking:start -->
-Scored on 668 labelled frames from four clips, detector confidence 0.1. "On the drone" means the followed
-target is within one drone size (at least 10 px) of the label.
+Scored on 668 labelled frames from four clips, all checked by a person, with detector confidence 0.1. "On the
+drone" means the followed target is within one drone size (at least 10 px) of the label.
 
 | Tracker | On the drone | Same, `drone_short_3.mp4` | ID changes within a shot |
 |---|---|---|---|
-| Before: BoT-SORT, old target logic | 96.1% | 80.0% | 57 |
-| BoT-SORT, new target logic | 95.4% | 78.3% | 25 |
-| ByteTrack, new target logic | 95.4% | 78.3% | 27 |
-| **Distance tracker, new target logic** | **97.0%** | **95.0%** | **3** |
+| Distance tracker | 97.2% | 95.0% | 2 |
+| BoT-SORT | 95.5% | 78.3% | 24 |
+| ByteTrack | 95.5% | 78.3% | 25 |
 
-**The labels are drafts.** They come from the same detector at a higher resolution, with four frames
-corrected by hand, and their review is not finished. Run `python label_videos.py review`, then
-`python evaluate_tracking.py`, to get final numbers.
-
-False alarms are the main weakness. On two clips with no drone, a target is still followed in 8.0%
-(`street-traffic.mp4`) and 32.6% (`person-bicycle-car.mp4`) of frames, because every training image
+False alarms are the main weakness. On two clips with no drone, the distance tracker still follows a target in
+8.0% (`street-traffic.mp4`) and 42.2% (`person-bicycle-car.mp4`) of frames, because every training image
 contains a drone. The tracker cannot fix that; negative training images can.
 <!-- tracking:end -->
 

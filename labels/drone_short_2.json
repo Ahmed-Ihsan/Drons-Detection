@@ -8,24 +8,26 @@
   "0": {
    "box": [
     400.5,
-    261.0,
+    261,
     409.8,
     270.7
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "5": {
    "box": [
-    401.0,
+    401,
     261.8,
-    411.0,
+    411,
     271.1
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "10": {
    "box": [
@@ -34,9 +36,10 @@
     411.6,
     271.9
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "15": {
    "box": [
@@ -45,9 +48,10 @@
     412.3,
     271.4
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "20": {
    "box": [
@@ -56,20 +60,22 @@
     412.5,
     270.3
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "25": {
    "box": [
     402.7,
     258.6,
     412.9,
-    269.0
+    269
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "30": {
    "box": [
@@ -78,9 +84,10 @@
     412.9,
     265.5
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "35": {
    "box": [
@@ -89,9 +96,10 @@
     412.7,
     263.8
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "40": {
    "box": [
@@ -100,42 +108,46 @@
     411.8,
     261.8
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "45": {
    "box": [
-    400.0,
+    400,
     251.5,
     411.9,
     260.5
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "50": {
    "box": [
     399.1,
-    249.0,
+    249,
     410.9,
     259.3
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "55": {
    "box": [
     397.9,
     246.6,
-    410.0,
+    410,
     256.5
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "60": {
    "box": [
@@ -144,9 +156,10 @@
     409.1,
     254.7
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "65": {
    "box": [
@@ -155,20 +168,22 @@
     408.2,
     251.5
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "70": {
    "box": [
-    395.0,
-    237.0,
+    395,
+    237,
     408.1,
     249.1
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "75": {
    "box": [
@@ -177,20 +192,22 @@
     409.2,
     247.5
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "80": {
    "box": [
     398.2,
     232.6,
-    413.0,
+    413,
     245.4
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "85": {
    "box": [
@@ -199,9 +216,10 @@
     419.5,
     242.2
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "90": {
    "box": [
@@ -210,9 +228,10 @@
     427.5,
     237.8
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "95": {
    "box": [
@@ -221,20 +240,22 @@
     434.3,
     228.3
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "100": {
    "box": [
-    423.0,
+    423,
     192.8,
     440.8,
     214.5
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "105": {
    "box": [
@@ -243,9 +264,10 @@
     445.3,
     195.7
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "110": {
    "box": [
@@ -254,31 +276,34 @@
     448.6,
     175.8
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "115": {
    "box": [
     429.6,
     134.5,
-    451.0,
+    451,
     154.2
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "120": {
    "box": [
-    432.0,
+    432,
     112.3,
     454.5,
     133.4
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "125": {
    "box": [
@@ -287,9 +312,10 @@
     456.6,
     114.8
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "130": {
    "box": [
@@ -298,31 +324,34 @@
     458.1,
     97.4
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "135": {
    "box": [
     435.7,
-    54.0,
+    54,
     458.8,
     84.7
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "140": {
    "box": [
     433.9,
-    46.0,
+    46,
     457.6,
     78.9
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "145": {
    "box": [
@@ -331,9 +360,10 @@
     453.8,
     80.4
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "150": {
    "box": [
@@ -342,9 +372,10 @@
     448.7,
     87.8
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "155": {
    "box": [
@@ -353,9 +384,10 @@
     442.1,
     98.7
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "160": {
    "box": [
@@ -364,9 +396,10 @@
     435.5,
     108.6
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "165": {
    "box": [
@@ -375,9 +408,10 @@
     429.4,
     118.9
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "170": {
    "box": [
@@ -386,20 +420,22 @@
     421.5,
     128.6
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "175": {
    "box": [
-    395.0,
+    395,
     117.9,
     414.5,
     136.8
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "180": {
    "box": [
@@ -408,9 +444,10 @@
     408.5,
     146.6
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "185": {
    "box": [
@@ -419,9 +456,10 @@
     407.6,
     154.7
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "190": {
    "box": [
@@ -430,9 +468,10 @@
     412.6,
     159.3
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "195": {
    "box": [
@@ -441,9 +480,10 @@
     417.3,
     162.3
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "200": {
    "box": [
@@ -452,9 +492,10 @@
     421.5,
     164.4
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "205": {
    "box": [
@@ -463,9 +504,10 @@
     425.2,
     166.8
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "210": {
    "box": [
@@ -474,9 +516,10 @@
     428.4,
     170.6
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "215": {
    "box": [
@@ -485,53 +528,58 @@
     430.9,
     175.8
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "220": {
    "box": [
-    416.0,
+    416,
     164.3,
     433.3,
     183.9
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "225": {
    "box": [
-    418.0,
+    418,
     175.1,
-    435.0,
+    435,
     192.2
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "230": {
    "box": [
     419.6,
     185.9,
-    436.0,
+    436,
     200.4
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "235": {
    "box": [
     421.2,
-    195.0,
+    195,
     436.9,
     209.3
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "240": {
    "box": [
@@ -540,20 +588,22 @@
     438.2,
     218.5
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "245": {
    "box": [
     423.1,
-    213.0,
+    213,
     438.7,
     227.7
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "250": {
    "box": [
@@ -562,9 +612,10 @@
     438.8,
     236.6
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "255": {
    "box": [
@@ -573,9 +624,10 @@
     438.8,
     245.4
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "260": {
    "box": [
@@ -584,9 +636,10 @@
     437.9,
     253.7
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "265": {
    "box": [
@@ -595,20 +648,22 @@
     436.7,
     261.8
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "270": {
    "box": [
     422.5,
-    259.0,
+    259,
     435.3,
-    270.0
+    270
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "275": {
    "box": [
@@ -617,9 +672,10 @@
     433.4,
     276.9
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "280": {
    "box": [
@@ -628,9 +684,10 @@
     431.3,
     282.8
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "285": {
    "box": [
@@ -639,20 +696,22 @@
     429.2,
     287.4
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "290": {
    "box": [
     413.2,
-    281.0,
+    281,
     425.6,
     291.2
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "295": {
    "box": [
@@ -661,9 +720,10 @@
     422.3,
     294.5
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "300": {
    "box": [
@@ -672,9 +732,10 @@
     419.6,
     296.6
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "305": {
    "box": [
@@ -683,9 +744,10 @@
     418.4,
     298.6
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   },
   "310": {
    "box": [
@@ -694,9 +756,10 @@
     418.3,
     299.6
    ],
-   "reviewed": false,
+   "reviewed": true,
    "source": "detector",
-   "check": false
+   "check": false,
+   "review_pass": 2
   }
  }
 }
