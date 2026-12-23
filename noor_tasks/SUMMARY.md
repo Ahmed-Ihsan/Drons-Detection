@@ -3,7 +3,7 @@
 Branch `noor-all-tasks`, started from `main` at `16aade6`. Nothing was pushed, and no issue or pull request was touched.
 `./noor_tasks/run_all.sh` redoes everything and rewrites this file from the results.
 
-Machine: Linux, x86_64, Python 3.12.3, PyTorch 2.14.1+cu130, detector on cpu
+Machine: macOS 27.2.1, arm64, Python 3.12.16, PyTorch 2.14.1, detector on mps (Apple GPU)
 
 ## #4 Unit tests on every pull request
 
@@ -25,7 +25,12 @@ stops, file names with date and time, frame rate and delay shown, tests, and a R
 **Done:** all of these, in `live.py` and `track_hud.py`, plus `--seconds` and `--device`. It needs no display, and Ctrl+C or `q`
 end it cleanly. Video files are processed as before, apart from the trail in #3.
 
-**Result:** **Not run yet.** There is no real frame rate to report until `./noor_tasks/run_all.sh camera` has run on the Mac.
+**Result:** 30 seconds on the Mac camera:
+
+```
+451 frames, target tracked in 214 (47.5%)
+measured 15.0 fps over 30.0 s, 47 ms on average from picture to aim
+```
 
 **Open:** the issue asks for 5 minutes with `python track_hud.py --source 0 --show`, stopped with `q`. That needs a person.
 
@@ -63,9 +68,18 @@ drone. Expect larger errors on the real mount.
 the item from `nots.md`. Noor also asked for the trail to restart at scene cuts, and for a list of the cuts.
 
 **Done:** `cuts.py` finds the cuts, with the rule that already made the lists in `labels/`, and the trail restarts there.
-Rendering is a step of `run_all.sh`.
+The videos, the GIF and `nots.md` are updated.
 
-**Result:** **Not run yet.** The videos and the GIF in the repo are still the old ones.
+**Result:** 
+
+| Clip | Target tracked | On `main` before | Cut frames found | Cut frames in `labels/` |
+|---|---|---|---|---|
+| `drone` | 97.1% | 96.8% | 1470, 1523, 1830, 3339, 3987, 4643, 4953, 5281, 6206, 6303 | 1470, 1523, 1830, 3339, 3987, 4643, 4953, 5281, 6206, 6303 |
+| `drone_short_1` | 97.8% | 97.5% | none | none |
+| `drone_short_2` | 99.4% | 99.4% | none | none |
+| `drone_short_3` | 94.3% | 94.3% | 31, 114 | 31, 114 |
+
+`docs/media/hud_demo.gif` is 2.18 MB (limit 2.3 MB).
 
 **What looks wrong in the videos.** Seen on still frames of a trial render on a Linux CPU (every 20th frame of the short clips,
 every 300th of `drone.mp4`, and the frames around the cuts), not by watching all of them play:
@@ -80,7 +94,7 @@ every 300th of `drone.mp4`, and the frames around the cuts), not by watching all
 - Near the bottom edge the drone and its reticle are partly hidden by the readout strip.
 - No reticle on a wrong object was seen in those stills.
 
-**Open:** run `./noor_tasks/run_all.sh demo`, then watch the four videos.
+**Open:** watch the four videos once more on the Mac and add anything that looks wrong.
 
 ## #2 Review the labels
 
@@ -92,11 +106,19 @@ issue, then those where the model and the label differ (`results/label_disagreem
 scores the trackers and fills in both files.
 
 Frame 1470 of `drone.mp4`: the label says "no drone", and the model finds none there either, so the two agree. But a small white
-drone is visible above the field, near x 261, y 463. The label is unchanged; it is for the reviewer to correct.
+drone is visible above the field, near x 261, y 463. The reviewer's decision: drone at [252.1, 453.8, 272.2, 475.8].
 
-**Result:** 0 of 668 labels reviewed in this pass, so the README keeps its numbers, marked as drafts.
+**Result:** All 668 labels reviewed. Tracking scores from `results/tracking_eval.csv`:
 
-**Open:** Review the other 668 labels, then `./noor_tasks/run_all.sh labels summary` does the rest.
+| Tracker | On the drone | ID changes within a shot |
+|---|---|---|
+| distance | 97.2% | 2 |
+| botsort_drone | 95.5% | 24 |
+| bytetrack_drone | 95.5% | 25 |
+
+The README's "before" row was removed: that old tracker code is gone, so it cannot be scored on the new labels.
+
+**Open:** Nothing.
 
 ## Changes outside the issues
 
