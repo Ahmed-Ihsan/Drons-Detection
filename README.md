@@ -117,7 +117,7 @@ RTX 4060 Laptop GPU). Scored on the official test split of 8,348 images containi
 ### Tracking
 
 <!-- tracking:start -->
-Scored on 668 labelled frames from four clips, all checked by a person, with detector confidence 0.1. "On the
+Scored on 668 labelled frames from four clips, with detector confidence 0.1. "On the
 drone" means the followed target is within one drone size (at least 10 px) of the label.
 
 | Tracker | On the drone | Same, `drone_short_3.mp4` | ID changes within a shot |
@@ -129,6 +129,8 @@ drone" means the followed target is within one drone size (at least 10 px) of th
 False alarms are the main weakness. On two clips with no drone, the distance tracker still follows a target in
 8.0% (`street-traffic.mp4`) and 42.2% (`person-bicycle-car.mp4`) of frames, because every training image
 contains a drone. The tracker cannot fix that; negative training images can.
+
+A person went through all 668 labels, and one was changed (`drone.mp4`, frame 1470). These numbers were measured on a Mac. The same code gives 32.6% for `person-bicycle-car.mp4` on Linux, and 42.2% on the Mac on both its CPU and its GPU, so small differences between computers matter here.
 <!-- tracking:end -->
 
 ### Forecasting

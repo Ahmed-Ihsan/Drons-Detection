@@ -118,6 +118,8 @@ drone is visible above the field, near x 261, y 463. The reviewer's decision: dr
 
 The README's "before" row was removed: that old tracker code is gone, so it cannot be scored on the new labels.
 
+A person went through all 668 labels, and one was changed (`drone.mp4`, frame 1470). These numbers were measured on a Mac. The same code gives 32.6% for `person-bicycle-car.mp4` on Linux, and 42.2% on the Mac on both its CPU and its GPU, so small differences between computers matter here.
+
 **Open:** Nothing.
 
 ## Changes outside the issues
