@@ -18,3 +18,6 @@ runs/drone/*/weights/last.pt
 
 # Training log is also copied to results/
 /logs/
+
+# Live camera recordings
+results/live_*

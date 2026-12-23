@@ -1,5 +1,7 @@
 # CVrobot
 
+[![Tests](https://github.com/Ahmed-Ihsan/Drons-Detection/actions/workflows/tests.yml/badge.svg)](https://github.com/Ahmed-Ihsan/Drons-Detection/actions/workflows/tests.yml)
+
 Finds a drone in a camera feed, keeps track of it, and predicts where it will be a second from now,
 so a pan/tilt robot can aim at where the drone is going rather than where it was.
 
@@ -10,7 +12,7 @@ so a pan/tilt robot can aim at where the drone is going rather than where it was
 
 | Detection, test split | Tracking, long video | Forecast error, 0.5 s ahead |
 |---|---|---|
-| **0.921** mAP50 on 8,348 images | On the drone in **97.0%** of 668 labelled frames (draft labels) | **8.6 px** median, under half the no-motion baseline |
+| **0.921** mAP50 on 8,348 images | On the drone in **97.2%** of the 668 labelled frames that show it<!-- on-drone --> | **8.6 px** median, under half the no-motion baseline |
 
 ## How it works
 
@@ -57,15 +59,26 @@ Point it at your own footage and tell it the camera's field of view so the angle
 python track_hud.py --source my_clip.mp4 --hfov 22.2 --lead 0.5 --show
 ```
 
+Use a live camera by giving its number instead of a file. It needs no display; add `--show` for a window:
+
+```bash
+python track_hud.py --source 0 --show            # stop with q or Ctrl+C
+python track_hud.py --source 0 --no-video --seconds 30 --device mps    # Apple Silicon, CSV only
+```
+
+The frame rate and the delay per frame are measured and printed while it runs. Each run is saved under its own
+date and time, `results/live_<date>_<time>_hud.mp4` and `_hud_pointing.csv`, however it is stopped.
+
 ## Scripts
 
 | Script | What it does | Writes |
 |---|---|---|
 | [`track_hud.py`](track_hud.py) | Detects, tracks and forecasts, then draws the tracking display | `results/<name>_hud.mp4`, `_hud_pointing.csv` |
-| [`label_videos.py`](label_videos.py) | `draft` suggests drone positions on the sample clips, `review` opens a page to correct them | `labels/<name>.json` |
+| [`label_videos.py`](label_videos.py) | `draft` suggests drone positions on the sample clips, `compare` finds where the detector disagrees with them, `review` opens a page to correct them | `labels/<name>.json` |
 | [`evaluate_tracking.py`](evaluate_tracking.py) | Scores trackers against the labels, and counts false alarms on drone-free clips | `results/tracking_eval.csv` |
 | [`track_drone.py`](track_drone.py) | Plain Ultralytics tracking with standard boxes, kept as the baseline | `runs/track/drone/`, `<name>_tracks.csv` |
 | [`predict_motion.py`](predict_motion.py) | Tunes the forecast on two clips and scores it on two others | `results/prediction_eval.csv` |
+| [`noor_tasks/simulate_gimbal.py`](noor_tasks/simulate_gimbal.py) | Tests aiming on a simulated pan/tilt mount | `noor_tasks/results/simulator*` |
 | [`train_drone.py`](train_drone.py) | Retrains YOLO26s on the drone dataset; `--resume` continues a run | `runs/drone/<name>/` |
 | [`prepare_dataset.py`](prepare_dataset.py) | Unpacks the dataset zips and builds the train, val and test lists | `datasets/seraphim/seraphim.yaml` |
 | [`segment_video.py`](segment_video.py) | General YOLO instance segmentation on any video | `runs/segment/` |
@@ -79,6 +92,9 @@ Useful options for `track_hud.py`:
 | `--trail` | `45` | Length of the measured trail, in frames |
 | `--q` | `1.0` | Kalman process noise, as tuned by `predict_motion.py` |
 | `--tracker` | `distance` | The distance tracker, or an Ultralytics YAML such as `configs/botsort_drone.yaml` |
+| `--fps` | measured | Frame rate, if the file's or the measured one is wrong |
+| `--seconds` | off | Stop a camera after this long |
+| `--device` | automatic | Where the detector runs, such as `cpu`, `0` or `mps` |
 | `--no-video` | off | Write only the pointing CSV, which is much faster |
 | `--scale` | `2.0` | Output resolution as a multiple of the source |
 | `--show` | off | Show frames live while rendering. Press `q` to stop |
@@ -100,23 +116,22 @@ RTX 4060 Laptop GPU). Scored on the official test split of 8,348 images containi
 
 ### Tracking
 
-Scored on 668 labelled frames from four clips, detector confidence 0.1. "On the drone" means the followed
-target is within one drone size (at least 10 px) of the label.
+<!-- tracking:start -->
+Scored on 668 labelled frames from four clips, with detector confidence 0.1. "On the
+drone" means the followed target is within one drone size (at least 10 px) of the label.
 
 | Tracker | On the drone | Same, `drone_short_3.mp4` | ID changes within a shot |
 |---|---|---|---|
-| Before: BoT-SORT, old target logic | 96.1% | 80.0% | 57 |
-| BoT-SORT, new target logic | 95.4% | 78.3% | 25 |
-| ByteTrack, new target logic | 95.4% | 78.3% | 27 |
-| **Distance tracker, new target logic** | **97.0%** | **95.0%** | **3** |
+| Distance tracker | 97.2% | 95.0% | 2 |
+| BoT-SORT | 95.5% | 78.3% | 24 |
+| ByteTrack | 95.5% | 78.3% | 25 |
 
-**The labels are drafts.** They come from the same detector at a higher resolution, with four frames
-corrected by hand, and their review is not finished. Run `python label_videos.py review`, then
-`python evaluate_tracking.py`, to get final numbers.
-
-False alarms are the main weakness. On two clips with no drone, a target is still followed in 8.0%
-(`street-traffic.mp4`) and 32.6% (`person-bicycle-car.mp4`) of frames, because every training image
+False alarms are the main weakness. On two clips with no drone, the distance tracker still follows a target in
+8.0% (`street-traffic.mp4`) and 42.2% (`person-bicycle-car.mp4`) of frames, because every training image
 contains a drone. The tracker cannot fix that; negative training images can.
+
+A person went through all 668 labels, and one was changed (`drone.mp4`, frame 1470). These numbers were measured on a Mac. The same code gives 32.6% for `person-bicycle-car.mp4` on Linux, and 42.2% on the Mac on both its CPU and its GPU, so small differences between computers matter here.
+<!-- tracking:end -->
 
 ### Forecasting
 
@@ -136,6 +151,20 @@ The "ground truth" is the detector's own later output, so these numbers measure 
 forecast, not how accurately the drone is located. Full write-ups are in
 [`results/results_20k.md`](results/results_20k.md) and
 [`results/results_prediction.md`](results/results_prediction.md).
+
+### Aiming, in simulation
+
+`python -m noor_tasks.simulate_gimbal` flies a virtual drone past a virtual CVR-001 mount (22.2° camera, 85 ms
+delay, 340°/s) and lets the real tracker aim it. RMS aiming error, 10 runs per path:
+
+| Aim at | Hover | Straight, 20 m/s at 30 m | Circle | Sudden turn | Random |
+|---|---|---|---|---|---|
+| Current position | 0.08° | 1.93° | 1.25° | 1.91° | 0.83° |
+| **Forecast** | **0.03°** | **0.37°** | **0.27°** | **0.38°** | **0.32°** |
+
+The drone stayed in the picture in every run. During the sudden turn itself the forecast overshoots for a moment.
+The simulated mount reaches full speed at once and its camera motion is known exactly, so expect larger errors on
+the real one. Table and plot: [`noor_tasks/results/`](noor_tasks/results/).
 
 ## Hardware
 
@@ -172,6 +201,7 @@ docs/         Hardware drawings and the 3D model
 fonts/        B612, the cockpit typeface used on the tracking display
 labels/       Drone positions on the sample clips, for evaluation
 results/      Rendered videos, pointing CSVs, evaluation tables
+noor_tasks/   Gimbal simulator, and run_all.sh to redo every result on a Mac
 tests/        Unit tests: python -m unittest
 runs/drone/   Training curves, test plots and best.pt weights
 videos/       Sample input clips

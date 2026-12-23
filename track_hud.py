@@ -3,20 +3,27 @@
 Overlay: boresight with 5/10 degree rings, target reticle, pointing vector, measured trail (amber),
 constant-velocity Kalman forecast (white, camera-motion compensated) ending in a calibrated
 ~90% region, and a readout strip with pan/tilt error. Rendered at --scale x the source resolution.
+
+--source is a video file or a camera number. A camera runs until q, Ctrl+C or --seconds, and keeps what it recorded.
 """
 
 import argparse
 import csv
 import math
 import subprocess
+import sys
+import time
+from datetime import datetime
 from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, features
 from ultralytics import YOLO
 
 from camera import Camera
+from cuts import SceneCuts
+from live import CSV_HEADER, CameraError, CsvRows, LiveCamera, Rate, camera_index, recording_name
 from tracking import DISTANCE, TargetFollower, track_frames
 
 HERE = Path(__file__).parent
@@ -36,6 +43,11 @@ AMBER, ICE, SLATE, INK = bgr(AMBER_RGB), bgr(ICE_RGB), bgr(SLATE_RGB), bgr(INK_R
 ELLIPSE_SIGMA = 0.62
 SHIFT = 4  # sub-pixel drawing: coordinates carry 4 fractional bits, so the reticle glides instead of snapping
 MINUS = "−"
+
+# Equal-width digits need Raqm, which Pillow lacks on a Mac without FriBiDi. The plain layout works there too.
+RAQM = features.check("raqm")
+LAYOUT = ImageFont.Layout.RAQM if RAQM else ImageFont.Layout.BASIC
+TEXT_FEATURES = ["tnum"] if RAQM else None
 
 
 def signed(v, digits=1):
@@ -80,7 +92,7 @@ class Renderer:
         self.W, self.H = int(w * scale), int(h * scale)
         self.title, self.subtitle, self.source_name = title, subtitle, source_name
         u = scale  # 1 unit = 1 source pixel
-        f = lambda path, size: ImageFont.truetype(str(path), round(size * u), layout_engine=ImageFont.Layout.RAQM)  # noqa: E731
+        f = lambda path, size: ImageFont.truetype(str(path), round(size * u), layout_engine=LAYOUT)  # noqa: E731
         self.f_label = f(FONT_REGULAR, 8.5)
         self.f_value = f(FONT_REGULAR, 12)
         self.f_status = f(FONT_BOLD, 11)
@@ -209,7 +221,7 @@ class Renderer:
             texts.append(((self.u(x), y0 + self.u(7)), label, self.f_label, MIST_RGB, "la"))
             vcol = ICE_RGB if value != dash else SLATE_RGB
             texts.append(((self.u(x), y0 + self.u(18)), value, self.f_value, vcol, "la"))
-        secs = st["frame"] / self.fps
+        secs = round(st["time"], 1)  # before splitting, or 59.98 s would read 0:60.0
         texts.append(((self.W - self.u(10), y0 + self.u(7)), f"Frame {st['frame']}", self.f_label, MIST_RGB, "ra"))
         texts.append(((self.W - self.u(10), y0 + self.u(18)), f"{int(secs // 60)}:{secs % 60:04.1f}", self.f_value, ICE_RGB, "ra"))
 
@@ -217,7 +229,7 @@ class Renderer:
         pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
         d = ImageDraw.Draw(pil)
         for xy, s, font, rgb, anchor in texts:
-            d.text(xy, s, font=font, fill=rgb, anchor=anchor, features=["tnum"])
+            d.text(xy, s, font=font, fill=rgb, anchor=anchor, features=TEXT_FEATURES)
         return cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
 
 
@@ -225,14 +237,17 @@ TRACKER_NAMES = {"distance": "distance", "botsort_drone": "BoT-SORT", "bytetrack
 READOUT_SMOOTHING = 0.35
 
 
-def run(frames, args, fps, raw_path, rows):
+def run(frames, args, fps, raw_path, rows, source_name, live=None):
     """Follow the target through `frames` and fill rows; render to raw_path unless it is None.
+
+    live: (LiveCamera, Rate) for a camera. Its rate is measured on every frame, because it is not steady.
 
     Returns True if the viewer quit early.
     """
     writer = renderer = camera = follower = None
     readout = None  # smoothed numbers for the strip, so digits don't flicker every frame
     restarts, search = 0, None
+    cuts = SceneCuts() if live is None else None  # a camera has no splices, but it may be turned quickly
 
     try:
         for frame, (img, boxes, motion) in enumerate(frames):
@@ -243,13 +258,15 @@ def run(frames, args, fps, raw_path, rows):
                 if raw_path is not None or args.show:
                     name = TRACKER_NAMES.get(Path(args.tracker).stem, Path(args.tracker).stem)
                     renderer = Renderer(camera, args.scale, fps, args.lead, "Drone tracking",
-                                        f"YOLO26s detector, {name} tracker, Kalman forecast", Path(args.source).name)
+                                        f"YOLO26s detector, {name} tracker, Kalman forecast", source_name)
                 if raw_path is not None:
                     writer = cv2.VideoWriter(str(raw_path), cv2.VideoWriter_fourcc(*"mp4v"), fps,
                                              (renderer.W, renderer.H))
 
             hit = follower.update(boxes, motion)
-            st = {"frame": frame, "hit": hit is not None, "id": None, "conf": None, "box": None, "t": None,
+            if cuts is not None and cuts.update(img, hit and hit.center):
+                follower.cut_trail()
+            st = {"frame": frame, "time": frame / fps, "hit": hit is not None, "id": None, "conf": None, "box": None, "t": None,
                   "search": None, "forecast": None, "trail": None, "readout": None}
             if hit:
                 t = hit.center
@@ -268,10 +285,20 @@ def run(frames, args, fps, raw_path, rows):
                     st["search"] = search
                 rows.append([frame, "", "", "", "", "", ""])
 
+            rate = fps
+            if live is not None:
+                source, meter = live
+                meter.update(source.captured, time.perf_counter())
+                st["time"] = meter.elapsed
+                rate = args.fps or meter.fps or fps
+                if frame % 10 == 0:
+                    print(f"\r{meter.fps or fps:5.1f} fps, {meter.delay_ms:4.0f} ms from picture to aim, "
+                          f"{'tracking ' if hit else 'no target'}", end="", flush=True)
+
             if renderer is None:
                 continue
             if args.lead > 0:
-                st["forecast"] = follower.forecast(max(3, round(args.lead * fps)))
+                st["forecast"] = follower.forecast(max(3, round(args.lead * rate)))
             st["trail"] = list(follower.trail)
             out = renderer.draw(img, st)
             if writer is not None:
@@ -284,12 +311,95 @@ def run(frames, args, fps, raw_path, rows):
     finally:
         if writer is not None:
             writer.release()
+        if cuts is not None:
+            print(f"scene cuts at frames {cuts.frames}")
+
+
+def encode(raw_path, out_path, fps=None):
+    """Re-encode to H.264 so the video plays in browsers and most players. fps: replaces the rate in the file."""
+    rate = [] if fps is None else ["-r", f"{fps:.3f}"]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *rate, "-i", str(raw_path), "-c:v", "libx264",
+                    "-crf", "20", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                    str(out_path)], check=True)
+    raw_path.unlink()
+
+
+def output_paths(stem):
+    out_dir = HERE / "results"
+    out_dir.mkdir(exist_ok=True)
+    return out_dir / f"{stem}_hud_raw.mp4", out_dir / f"{stem}_hud.mp4", out_dir / f"{stem}_hud_pointing.csv"
+
+
+def summary(frames, tracked):
+    return f"{frames} frames, target tracked in {tracked} ({100 * tracked / max(frames, 1):.1f}%)"
+
+
+def run_file(model, args):
+    cap = cv2.VideoCapture(args.source)
+    fps = args.fps or cap.get(cv2.CAP_PROP_FPS) or 30
+    cap.release()
+    raw_path, out_path, csv_path = output_paths(Path(args.source).stem)
+
+    rows = []
+    frames = track_frames(model, args.source, args.tracker, args.conf, fps, q=args.q)
+    try:
+        stopped_early = run(frames, args, fps, None if args.no_video else raw_path, rows, Path(args.source).name)
+    except KeyboardInterrupt:
+        stopped_early = True
+
+    if stopped_early:
+        # A partial run must not overwrite the saved full-length video and CSV.
+        raw_path.unlink(missing_ok=True)
+        print(f"stopped early after {len(rows)} frames; kept the existing {out_path.name}")
+        return
+
+    with open(csv_path, "w", newline="") as f:
+        cw = csv.writer(f)
+        cw.writerow(CSV_HEADER)
+        cw.writerows(rows)
+    if not args.no_video:
+        encode(raw_path, out_path)
+    print(summary(len(rows), sum(row[1] != "" for row in rows)))
+    print(f"saved {csv_path}" if args.no_video else f"saved {out_path} and {csv_path}")
+
+
+def run_live(model, args, index):
+    raw_path, out_path, csv_path = output_paths(recording_name(datetime.now()))
+    camera, meter, rows = LiveCamera(index, args.seconds), Rate(), None
+    try:
+        fps = args.fps or camera.measure_fps(lambda img: model.predict(img, conf=args.conf, verbose=False))
+        print(f"camera {index}: working at {fps:.1f} fps. Stop with Ctrl+C{' or q' if args.show else ''}.", flush=True)
+        rows = CsvRows(csv_path)
+        frames = track_frames(model, camera, args.tracker, args.conf, fps, q=args.q)
+        run(frames, args, fps, None if args.no_video else raw_path, rows, f"Camera {index}", (camera, meter))
+    except KeyboardInterrupt:
+        pass  # the normal way to stop a camera
+    finally:
+        camera.close()
+        if rows is not None:
+            rows.close()
+
+    print()
+    if meter.average_fps is None:
+        raw_path.unlink(missing_ok=True)
+        print("stopped before anything was recorded")
+        return
+    if raw_path.exists():
+        encode(raw_path, out_path, meter.average_fps)
+        print(f"saved {out_path}")
+    print(f"saved {csv_path}")
+    print(summary(rows.count, rows.tracked))
+    print(f"measured {meter.average_fps:.1f} fps over {meter.elapsed:.1f} s, "
+          f"{meter.average_delay_ms:.0f} ms on average from picture to aim")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="runs/drone/drone_yolo26s_20k/weights/best.pt")
-    parser.add_argument("--source", default="videos/drone.mp4")
+    parser.add_argument("--source", default="videos/drone.mp4", help="a video file, or a camera number such as 0")
+    parser.add_argument("--fps", type=float, help="frame rate, if the file's or the measured one is wrong")
+    parser.add_argument("--seconds", type=float, help="stop a camera after this long (default: run until stopped)")
+    parser.add_argument("--device", help='where the detector runs, e.g. "cpu", "0" or "mps" (Apple Silicon)')
     parser.add_argument("--conf", type=float, default=0.1)
     parser.add_argument("--tracker", default=DISTANCE,
                         help='"distance" (default) or an Ultralytics tracker YAML, e.g. configs/botsort_drone.yaml')
@@ -302,48 +412,20 @@ def main():
     parser.add_argument("--no-video", action="store_true", help="write only the pointing CSV; much faster")
     args = parser.parse_args()
 
-    cap = cv2.VideoCapture(args.source)
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30
-    cap.release()
-
-    out_dir = HERE / "results"
-    out_dir.mkdir(exist_ok=True)
-    stem = Path(args.source).stem
-    raw_path = out_dir / f"{stem}_hud_raw.mp4"
-    out_path = out_dir / f"{stem}_hud.mp4"
-    csv_path = out_dir / f"{stem}_hud_pointing.csv"
-
     model = YOLO(args.model)
-    frames = track_frames(model, args.source, args.tracker, args.conf, fps, q=args.q)
-
-    rows = []
+    if args.device:
+        model.overrides["device"] = args.device
+    index = camera_index(args.source)
     try:
-        stopped_early = run(frames, args, fps, None if args.no_video else raw_path, rows)
-    except KeyboardInterrupt:
-        stopped_early = True
+        if index is None:
+            run_file(model, args)
+        else:
+            run_live(model, args, index)
+    except CameraError as e:
+        sys.exit(f"error: {e}")
     finally:
-        cv2.destroyAllWindows()
-
-    if stopped_early:
-        # A partial run must not overwrite the saved full-length video and CSV.
-        raw_path.unlink(missing_ok=True)
-        print(f"stopped early after {len(rows)} frames; kept the existing {out_path.name}")
-        return
-
-    with open(csv_path, "w", newline="") as f:
-        cw = csv.writer(f)
-        cw.writerow(["frame", "track_id", "conf", "cx", "cy", "pan_deg", "tilt_deg"])
-        cw.writerows(rows)
-
-    if not args.no_video:
-        # Re-encode to H.264 so the video plays in browsers and most players.
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw_path), "-c:v", "libx264",
-                        "-crf", "20", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-                        str(out_path)], check=True)
-        raw_path.unlink()
-    tracked = sum(1 for row in rows if row[1] != "")
-    print(f"{len(rows)} frames, target tracked in {tracked} ({100 * tracked / max(len(rows), 1):.1f}%)")
-    print(f"saved {csv_path}" if args.no_video else f"saved {out_path} and {csv_path}")
+        if args.show:  # without a display there are no windows, and asking to close them can fail
+            cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":

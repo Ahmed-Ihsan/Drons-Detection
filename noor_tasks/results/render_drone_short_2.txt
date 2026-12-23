@@ -1,0 +1,3 @@
+scene cuts at frames []
+314 frames, target tracked in 312 (99.4%)
+saved /Users/cloud/Drons-Detection-tasks/results/drone_short_2_hud.mp4 and /Users/cloud/Drons-Detection-tasks/results/drone_short_2_hud_pointing.csv

@@ -1,0 +1,25 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The tests need only these two; requirements.txt would also pull in PyTorch and CUDA.
+      # Take the versions from requirements.txt so they cannot drift apart.
+      - run: |
+          numpy=$(grep '^numpy==' requirements.txt)
+          opencv=$(sed -n 's/^opencv-python==/opencv-python-headless==/p' requirements.txt)
+          pip install "$numpy" "$opencv"
+      - run: python -m unittest

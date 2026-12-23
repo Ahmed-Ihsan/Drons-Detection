@@ -1,0 +1,2 @@
+451 frames, target tracked in 214 (47.5%)
+measured 15.0 fps over 30.0 s, 47 ms on average from picture to aim

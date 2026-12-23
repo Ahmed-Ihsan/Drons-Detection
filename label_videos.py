@@ -1,6 +1,7 @@
 """Ground-truth drone positions for the sample videos.
 
     python label_videos.py draft    # suggest a box for every sampled frame -> labels/<video>.json
+    python label_videos.py compare  # find where the detector disagrees with the labels; changes no label
     python label_videos.py review   # check and correct them in the browser
 
 A draft comes from the detector run at a higher resolution than the tracker uses, so it is not
@@ -16,20 +17,15 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import cv2
-import numpy as np
+
+from cuts import SceneCuts
 
 HERE = Path(__file__).parent
 LABELS = HERE / "labels"
 PAGE = HERE / "label_review.html"
+DISAGREEMENT = HERE / "results" / "label_disagreement.json"
 MODEL = "runs/drone/drone_yolo26s_20k/weights/best.pt"
 STRIDE = {"drone": 15, "drone_short_1": 5, "drone_short_2": 5, "drone_short_3": 5}  # frames between labels
-
-# These clips are edited: the drone is spliced from one place to another. A new track after a splice is
-# correct, so the evaluation needs to know where they are.
-CUT_IMAGE_CHANGE = 8.0  # mean grey-level change between frames; ordinary motion stays below 2
-CUT_JUMP_PX = 60  # a hop the drone cannot make in one frame...
-CUT_JUMP_CHANGE = 1.0  # ...counts as a splice only if the whole image also changed a little
-CUT_JUMP_GAP = 20  # frames without a detection the hop may span
 
 
 def load(stem):
@@ -41,6 +37,17 @@ def save(stem, data):
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=1))
     tmp.replace(path)  # never leaves a half-written file behind
+
+
+# The first pass over the labels was not careful enough to count, so every frame is reviewed again.
+# Older decisions stay in the files, but only frames checked in this pass are treated as reviewed.
+REVIEW_PASS = 2
+# First..last frames of known trouble (issue #2), shown before everything else.
+LOOK_CLOSELY = {"drone": [(1470, 1470), (4769, 4844)], "drone_short_3": [(31, 39)]}
+
+
+def is_reviewed(label):
+    return label.get("review_pass") == REVIEW_PASS
 
 
 def video_path(stem):
@@ -74,22 +81,13 @@ def center(box):
 def draft_video(model, stem, stride):
     """Suggest boxes on every `stride`-th frame and find the video's cuts."""
     old = load(stem)["frames"] if (LABELS / f"{stem}.json").exists() else {}
-    frames, cuts, prev_small, prev_box = {}, [], None, None
-    changes = []  # (image change, frame) since the last detection
+    # The drone is spliced from one place to another. A new track after a splice is correct, so the
+    # evaluation needs to know where the cuts are.
+    frames, cuts = {}, SceneCuts()
     for i, frame in enumerate(read_frames(stem)):
         h, w = frame.shape[:2]
-        small = cv2.resize(frame, (64, 48)).astype(np.float32)
         box, conf = best_box(model, frame, 640)
-        changes.append((0.0 if prev_small is None else float(np.abs(small - prev_small).mean()), i))
-        prev_small = small
-        if changes[-1][0] > CUT_IMAGE_CHANGE:
-            cuts.append(i)
-        if box is not None:
-            jumped = prev_box and math.dist(center(box), center(prev_box)) > CUT_JUMP_PX
-            change, at = max(changes)
-            if jumped and len(changes) <= CUT_JUMP_GAP and change > CUT_JUMP_CHANGE and at not in cuts:
-                cuts.append(at)
-            prev_box, changes = box, []
+        cuts.update(frame, box and center(box))
         if i % stride == 0:
             hi, hi_conf = best_box(model, frame, 960)
             pick = hi if hi_conf >= 0.25 else (box if conf >= 0.25 else None)
@@ -98,8 +96,41 @@ def draft_video(model, stem, stride):
                               "check": not agree or pick is None or max(conf, hi_conf) < 0.4}
     frames.update({k: v for k, v in old.items() if v["reviewed"] or v["source"] != "detector"})
     ordered = {k: frames[k] for k in sorted(frames, key=int)}
-    save(stem, {"video": f"{stem}.mp4", "width": w, "height": h, "stride": stride, "cuts": cuts, "frames": ordered})
-    print(f"{stem}: {len(ordered)} frames, {sum(v['check'] for v in ordered.values())} doubtful, cuts at {cuts}")
+    save(stem, {"video": f"{stem}.mp4", "width": w, "height": h, "stride": stride, "cuts": cuts.frames, "frames": ordered})
+    print(f"{stem}: {len(ordered)} frames, {sum(v['check'] for v in ordered.values())} doubtful, cuts at {cuts.frames}")
+
+
+def overlap(a, b):
+    """Intersection over union of two boxes; two frames without a drone agree completely."""
+    if a is None or b is None:
+        return float(a is b)
+    w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    shared = max(w, 0) * max(h, 0)
+    return shared / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - shared)
+
+
+def compare(model):
+    """Save how well the detector, as the tracker uses it, overlaps each label. The review shows the worst first."""
+    out = {}
+    for stem in STRIDE:
+        labels = load(stem)["frames"]
+        out[stem] = {str(i): round(overlap(labels[str(i)]["box"], best_box(model, frame, 640)[0]), 3)
+                     for i, frame in enumerate(read_frames(stem)) if str(i) in labels}
+        print(f"{stem}: detector and label differ in {sum(v < 0.5 for v in out[stem].values())} of {len(labels)}")
+    DISAGREEMENT.write_text(json.dumps(out, indent=1))
+
+
+def labels_for_review():
+    """Labels as the page shows them: with this pass's decisions, and the overlap with the detector."""
+    overlaps = json.loads(DISAGREEMENT.read_text()) if DISAGREEMENT.exists() else {}
+    body = {}
+    for stem in STRIDE:
+        if (LABELS / f"{stem}.json").exists():
+            body[stem] = load(stem)
+            for k, f in body[stem]["frames"].items():
+                f.update(reviewed=is_reviewed(f), overlap=overlaps.get(stem, {}).get(k),
+                         look=any(a <= int(k) <= b for a, b in LOOK_CLOSELY.get(stem, [])))
+    return body
 
 
 def valid_box(box, w, h):
@@ -115,7 +146,7 @@ def apply_label(data, frame, box):
         raise ValueError("unknown frame")
     if not valid_box(box, data["width"], data["height"]):
         raise ValueError("bad box")
-    data["frames"][frame].update(box=box and [round(v, 1) for v in box], reviewed=True)
+    data["frames"][frame].update(box=box and [round(v, 1) for v in box], reviewed=True, review_pass=REVIEW_PASS)
 
 
 class ReviewHandler(BaseHTTPRequestHandler):
@@ -126,8 +157,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
         if self.path == "/":
             self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/api/labels":
-            body = {stem: load(stem) for stem in STRIDE if (LABELS / f"{stem}.json").exists()}
-            self.reply(200, json.dumps(body).encode(), "application/json")
+            self.reply(200, json.dumps(labels_for_review()).encode(), "application/json")
         elif len(parts) == 3 and parts[0] == "frame" and parts[1] in STRIDE and parts[2] in self.jpegs(parts[1]):
             self.reply(200, self.jpegs(parts[1])[parts[2]], "image/jpeg")
         else:
@@ -184,8 +214,9 @@ def review(port, open_browser):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["draft", "review"])
+    parser.add_argument("command", choices=["draft", "compare", "review"])
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--device", help='where the detector runs, e.g. "cpu", "0" or "mps"')
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     if args.command == "review":
@@ -194,6 +225,10 @@ def main():
     from ultralytics import YOLO  # slow import, not needed for reviewing
     LABELS.mkdir(exist_ok=True)
     model = YOLO(HERE / MODEL)
+    if args.device:
+        model.overrides["device"] = args.device
+    if args.command == "compare":
+        return compare(model)
     for stem, stride in STRIDE.items():
         draft_video(model, stem, stride)
 

@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from evaluate_tracking import forecast_errors, id_changes, score_position
-from label_videos import apply_label
+from label_videos import REVIEW_PASS, apply_label, is_reviewed, overlap
 from tracking import TrackedBox
 
 STILL = np.array([[1.0, 0, 0], [0, 1.0, 0]])
@@ -46,9 +46,16 @@ class ApplyLabelTest(unittest.TestCase):
 
     def test_records_a_box_or_its_absence(self):
         apply_label(self.data, "0", [10, 10, 20.04, 20])
-        self.assertEqual(self.data["frames"]["0"], {"box": [10, 10, 20.0, 20], "reviewed": True})
+        self.assertEqual(self.data["frames"]["0"], {"box": [10, 10, 20.0, 20], "reviewed": True,
+                                                    "review_pass": REVIEW_PASS})
         apply_label(self.data, "0", None)
         self.assertIsNone(self.data["frames"]["0"]["box"])
+
+    def test_only_this_pass_counts_as_reviewed(self):
+        self.data["frames"]["0"]["reviewed"] = True  # from the first pass
+        self.assertFalse(is_reviewed(self.data["frames"]["0"]))
+        apply_label(self.data, "0", None)
+        self.assertTrue(is_reviewed(self.data["frames"]["0"]))
 
     def test_rejects_bad_input(self):
         for frame, box in (("1", None), ("0", [5, 5, 1, 1]), ("0", [0, 0, 700, 10]), ("0", [1, 2, 3]), ("0", "x"),
@@ -56,6 +63,16 @@ class ApplyLabelTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 apply_label(self.data, frame, box)
         self.assertFalse(self.data["frames"]["0"]["reviewed"])
+
+
+class OverlapTest(unittest.TestCase):
+    def test_overlap(self):
+        self.assertEqual(overlap([0, 0, 10, 10], [0, 0, 10, 10]), 1)
+        self.assertAlmostEqual(overlap([0, 0, 10, 10], [5, 0, 15, 10]), 1 / 3)
+        self.assertEqual(overlap([0, 0, 10, 10], [20, 20, 30, 30]), 0)
+
+    def test_a_missing_box_agrees_only_with_a_missing_box(self):
+        self.assertEqual((overlap(None, None), overlap(None, [0, 0, 1, 1]), overlap([0, 0, 1, 1], None)), (1, 0, 0))
 
 
 if __name__ == "__main__":
